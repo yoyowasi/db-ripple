@@ -30,7 +30,9 @@ function onChange(e: Event): void {
 .fixture {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 8px;
+  white-space: nowrap;
 }
 .tag {
   color: #9db2bf;
@@ -48,9 +50,12 @@ select {
   background: #1f3340;
   border: 1px solid var(--menu-ctl);
 }
-@media (max-width: 999px) {
+@media (max-width: 1280px) {
   .tag {
     display: none;
+  }
+  select {
+    max-width: 180px;
   }
 }
 </style>

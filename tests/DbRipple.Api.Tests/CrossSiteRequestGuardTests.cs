@@ -150,7 +150,8 @@ public sealed class CrossSiteRequestGuardTests
         await using var server = app;
         var origins = new[]
         {
-            "http://127.0.0.1:5273", "http://localhost:5273", "http://127.0.0.1:5080", "http://localhost:5080",
+            "http://127.0.0.1:5273", "http://localhost:5273", "http://[::1]:5273",
+            "http://127.0.0.1:5080", "http://localhost:5080", "http://[::1]:5080",
             "http://LOCALHOST:5273", // 호스트 대소문자는 구분하지 않는다
         };
         foreach (var origin in origins)
@@ -217,6 +218,20 @@ public sealed class CrossSiteRequestGuardTests
         Assert.Equal(HttpStatusCode.Accepted, (await SendAsync(client, HttpMethod.Post, "/api/sandbox/refresh", Guard, ("Origin", "https://tool.example:8443"))).StatusCode);
         await AssertForbiddenProblemAsync(await SendAsync(client, HttpMethod.Post, "/api/sandbox/refresh", Guard, ("Origin", "http://127.0.0.1:5273")));
         Assert.Equal(1, probe.RefreshStarts);
+    }
+
+    [Fact]
+    public void Loopback_bound_origins_and_primary_url_support_ipv6()
+    {
+        var origins = CrossSiteRequestGuardOptions.OriginsFor([new Uri("http://[::1]:5092")]);
+        Assert.Contains("http://127.0.0.1:5092", origins);
+        Assert.Contains("http://localhost:5092", origins);
+        Assert.Contains("http://[::1]:5092", origins);
+
+        Assert.Equal("http://[::1]:5092", CrossSiteRequestGuardOptions.PrimaryUrl([new Uri("http://[::1]:5092")], "http://127.0.0.1:5080"));
+        Assert.Equal("http://127.0.0.1:5080",
+            CrossSiteRequestGuardOptions.PrimaryUrl([new Uri("http://[::1]:5080"), new Uri("http://127.0.0.1:5080")], "http://localhost:5080"));
+        Assert.Equal("http://127.0.0.1:5080", CrossSiteRequestGuardOptions.PrimaryUrl([], "http://127.0.0.1:5080"));
     }
 
     [Fact]

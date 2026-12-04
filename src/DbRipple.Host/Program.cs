@@ -58,7 +58,8 @@ var listenUri = new Uri(configuredUrl.Split(';', StringSplitOptions.RemoveEmptyE
 if (!DbRippleApi.LocalHosts.Contains(listenUri.Host, StringComparer.OrdinalIgnoreCase))
     throw new InvalidOperationException($"DbRipple:Urls는 루프백(127.0.0.1, localhost, [::1])만 쓸 수 있음: {listenUri.Host}");
 var portBusy = exeMode && PortInUse(listenUri);
-builder.WebHost.UseUrls(portBusy ? "http://127.0.0.1:0" : listenUri.GetLeftPart(UriPartial.Authority));
+var fallbackUrl = listenUri.Host == "[::1]" ? "http://[::1]:0" : "http://127.0.0.1:0";
+builder.WebHost.UseUrls(portBusy ? fallbackUrl : listenUri.GetLeftPart(UriPartial.Authority));
 
 string FullPath(string key, string? fallback = null) =>
     Path.GetFullPath(cfg[key] ?? fallback ?? throw new InvalidOperationException($"DbRipple:{key} 없음"), builder.Environment.ContentRootPath);
@@ -179,9 +180,9 @@ await app.StartAsync();
 // 실제 바인딩 주소 → 허용 출처(5273은 개발 모드에서만), 실행 URL, 브라우저.
 var bound = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()?.Addresses.Select(a => new Uri(a)).ToList() ?? [];
 var guard = app.Services.GetRequiredService<IOptions<CrossSiteRequestGuardOptions>>().Value;
-var boundOrigins = bound.SelectMany(u => new[] { $"http://127.0.0.1:{u.Port}", $"http://localhost:{u.Port}" }).Distinct().ToArray();
+var boundOrigins = CrossSiteRequestGuardOptions.OriginsFor(bound);
 guard.AllowedOrigins = exeMode ? boundOrigins : [.. guard.AllowedOrigins.Concat(boundOrigins).Distinct(StringComparer.OrdinalIgnoreCase)];
-var baseUrl = bound.Count > 0 ? $"http://127.0.0.1:{bound[0].Port}" : configuredUrl;
+var baseUrl = CrossSiteRequestGuardOptions.PrimaryUrl(bound, configuredUrl);
 if (portBusy) app.Logger.LogWarning("{Configured} 포트가 이미 쓰이고 있어 {Actual}로 열었습니다.", listenUri.GetLeftPart(UriPartial.Authority), baseUrl);
 app.Logger.LogInformation("DbRipple 주소 {Url}, 허용 출처 {Origins}", baseUrl, string.Join(", ", guard.AllowedOrigins));
 

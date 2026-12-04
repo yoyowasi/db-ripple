@@ -14,14 +14,28 @@ namespace DbRipple.Api.Middleware;
 /// </summary>
 public sealed class CrossSiteRequestGuardOptions
 {
-    /// <summary>기본 허용 출처: Host(5080)의 127.0.0.1·localhost. 실행 파일 모드에서는 Host가 실제 바인딩 주소로 바꾼다.</summary>
-    public static readonly string[] DefaultOrigins = ["http://127.0.0.1:5080", "http://localhost:5080"];
+    /// <summary>기본 허용 출처: Host(5080)의 127.0.0.1·localhost·[::1]. 실행 파일 모드에서는 Host가 실제 바인딩 주소로 바꾼다.</summary>
+    public static readonly string[] DefaultOrigins = ["http://127.0.0.1:5080", "http://localhost:5080", "http://[::1]:5080"];
 
     /// <summary>Vite 개발 서버(5273) 출처. Development에서만 허용한다(N4).</summary>
-    public static readonly string[] DevelopmentOrigins = ["http://127.0.0.1:5273", "http://localhost:5273"];
+    public static readonly string[] DevelopmentOrigins = ["http://127.0.0.1:5273", "http://localhost:5273", "http://[::1]:5273"];
 
     /// <summary>Origin 헤더가 있을 때 허용하는 출처(스킴://호스트:포트, 끝 슬래시 없음, 대소문자 무시).</summary>
     public IReadOnlyCollection<string> AllowedOrigins { get; set; } = DefaultOrigins;
+
+    /// <summary>실제 바인딩된 루프백 주소들의 허용 출처(127.0.0.1·localhost·[::1])를 만든다.</summary>
+    public static string[] OriginsFor(IEnumerable<Uri> bound) => bound
+        .SelectMany(u => new[] { $"{u.Scheme}://127.0.0.1:{u.Port}", $"{u.Scheme}://localhost:{u.Port}", $"{u.Scheme}://[::1]:{u.Port}" })
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .ToArray();
+
+    /// <summary>실제 바인딩된 주소 중 기본 주소를 고른다(IPv4 루프백 우선, IPv6 단독 바인딩이면 그대로 [::1]).</summary>
+    public static string PrimaryUrl(IReadOnlyList<Uri> bound, string fallback)
+    {
+        if (bound.Count == 0) return fallback;
+        var v4 = bound.FirstOrDefault(u => string.Equals(u.Host, "127.0.0.1", StringComparison.Ordinal));
+        return (v4 ?? bound[0]).GetLeftPart(UriPartial.Authority);
+    }
 }
 
 /// <summary>

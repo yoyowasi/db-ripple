@@ -22,8 +22,8 @@ const DEFAULT_SETTINGS: SettingsView = {
   source: 'profile',
   configured: true,
   mode: 'split',
-  origin: { server: 'devsql01', database: 'AW_Origin', auth: 'windows', user: null, hasStoredPassword: false, trustServerCertificate: false },
-  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: true },
+  origin: { server: 'devsql01', database: 'AW_Origin', auth: 'windows', user: null, hasStoredPassword: false, rememberPassword: false, trustServerCertificate: false },
+  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: true, rememberPassword: true },
   backup: { serverPath: null, sharePath: null, importFile: null },
 }
 
@@ -159,7 +159,8 @@ export async function fakeFetch(id: FixtureId, method: string, url: string, body
           database: req.origin.database,
           auth: req.origin.auth,
           user: req.origin.user,
-          hasStoredPassword: req.origin.auth === 'sql' && (req.origin.rememberPassword ? !!req.origin.password || !!cur.origin?.hasStoredPassword : false),
+          hasStoredPassword: req.origin.auth === 'sql' && (!!req.origin.password || !!cur.origin?.hasStoredPassword),
+          rememberPassword: req.origin.auth === 'sql' && req.origin.rememberPassword,
           trustServerCertificate: req.origin.trustServerCertificate,
         },
         sandbox: {
@@ -167,7 +168,8 @@ export async function fakeFetch(id: FixtureId, method: string, url: string, body
           database: req.sandbox.database,
           auth: req.sandbox.auth,
           user: req.sandbox.user,
-          hasStoredPassword: req.sandbox.auth === 'sql' && (req.sandbox.rememberPassword ? !!req.sandbox.password || !!cur.sandbox?.hasStoredPassword : false),
+          hasStoredPassword: req.sandbox.auth === 'sql' && (!!req.sandbox.password || !!cur.sandbox?.hasStoredPassword),
+          rememberPassword: req.sandbox.auth === 'sql' && req.sandbox.rememberPassword,
         },
         backup: req.backup,
       }

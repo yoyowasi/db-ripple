@@ -84,6 +84,11 @@ onBeforeUnmount(() => sandbox.stop())
   flex: 1;
   min-width: 0;
 }
+.menu > a,
+.menu > .help {
+  flex: none;
+  white-space: nowrap;
+}
 .menu :focus-visible {
   outline-color: var(--menu-focus);
 }
@@ -161,7 +166,7 @@ kbd {
   padding: var(--gx);
   outline: none;
 }
-@media (max-width: 999px) {
+@media (max-width: 1180px) {
   .menu {
     gap: 10px;
   }
