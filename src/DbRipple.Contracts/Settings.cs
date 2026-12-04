@@ -40,6 +40,8 @@ public sealed record OriginSettingsView
     public string? User { get; init; }
     /// <summary>서버가 이 연결의 비밀번호를 알고 있음(profile.secret 또는 이번 실행 메모리).</summary>
     public required bool HasStoredPassword { get; init; }
+    /// <summary>비밀번호를 profile.secret에 암호화해 기억하도록 저장돼 있음(false면 이번 실행 메모리에만).</summary>
+    public bool RememberPassword { get; init; }
     /// <summary>서버 인증서를 검증 없이 믿음(원본에만, 사용자가 명시적으로 켤 때만).</summary>
     public required bool TrustServerCertificate { get; init; }
 }
@@ -57,6 +59,8 @@ public sealed record SandboxSettingsView
     public string? User { get; init; }
     /// <summary>서버가 이 연결의 비밀번호를 알고 있음.</summary>
     public required bool HasStoredPassword { get; init; }
+    /// <summary>비밀번호를 profile.secret에 암호화해 기억하도록 저장돼 있음(false면 이번 실행 메모리에만).</summary>
+    public bool RememberPassword { get; init; }
 }
 
 /// <summary>Split 기준선 백업 경로(비밀값 아님).</summary>

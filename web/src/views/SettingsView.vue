@@ -33,7 +33,8 @@ const form = reactive({
 })
 
 const isEnv = computed(() => view.value?.source === 'env')
-const firstRun = computed(() => !!view.value && !view.value.configured)
+const isPostgres = computed(() => sandbox.status?.engine === 'postgres')
+const firstRun = computed(() => !!view.value && !view.value.configured && !isPostgres.value)
 const split = computed(() => form.mode === 'split')
 
 function fill(v: SettingsView): void {
@@ -44,7 +45,7 @@ function fill(v: SettingsView): void {
       database: v.origin.database ?? '',
       auth: v.origin.auth ?? 'windows',
       user: v.origin.user ?? '',
-      remember: false,
+      remember: v.origin.rememberPassword ?? false,
       trust: !!v.origin.trustServerCertificate,
       stored: !!v.origin.hasStoredPassword,
     })
@@ -55,7 +56,7 @@ function fill(v: SettingsView): void {
       database: v.sandbox.database ?? '',
       auth: v.sandbox.auth ?? 'sql',
       user: v.sandbox.user ?? '',
-      remember: !!v.sandbox.hasStoredPassword || v.configured === false,
+      remember: v.sandbox.rememberPassword ?? (!!v.sandbox.hasStoredPassword || v.configured === false),
       stored: !!v.sandbox.hasStoredPassword,
     })
   }
@@ -81,7 +82,10 @@ async function load(): Promise<void> {
     loading.value = false
   }
 }
-onMounted(load)
+onMounted(() => {
+  void load()
+  void sandbox.poll()
+})
 
 // ---- 요청 만들기 ----
 
@@ -226,6 +230,15 @@ const pwHint = (stored: boolean, auth: AuthKind): string | undefined =>
     <p v-else-if="loading" class="hint" role="status">설정을 읽는 중…</p>
 
     <template v-if="view">
+      <div v-if="isPostgres" class="banner banner-warn" role="status">
+        <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.2L14.2 13H1.8z" /><path d="M8 6.6v3M8 11.4v.1" /></svg>
+        <div>
+          <strong>현재 PostgreSQL 모드로 실행 중입니다</strong>
+          PostgreSQL 연결은 환경 변수(<code>DBRIPPLE_ENGINE=Postgres</code>·<code>DBRIPPLE_PG_CONNECTION</code>)로만 구성합니다. 이 화면은 SQL Server 연결 전용이며, 여기서 [저장]하면 실행 중인 엔진이 SQL Server로 바뀝니다.
+          <RouterLink to="/" class="go">홈으로 이동</RouterLink>
+        </div>
+      </div>
+
       <div v-if="firstRun" class="banner banner-info" role="status">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" /><path d="M8 7.4v3.6M8 5v.1" /></svg>
         <div>

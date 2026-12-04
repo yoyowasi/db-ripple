@@ -1224,8 +1224,8 @@ const SETTINGS_PROFILE: SettingsView = {
   source: 'profile',
   configured: true,
   mode: 'split',
-  origin: { server: 'devsql01', database: 'AW_Origin', auth: 'sql', user: 'dbr_app', hasStoredPassword: true, trustServerCertificate: false },
-  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: true },
+  origin: { server: 'devsql01', database: 'AW_Origin', auth: 'sql', user: 'dbr_app', hasStoredPassword: true, rememberPassword: true, trustServerCertificate: false },
+  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: true, rememberPassword: true },
   backup: { serverPath: 'D:\\Backup', sharePath: '\\\\devsql01\\dbr', importFile: null },
 }
 /** source:none 처음 응답: 서버가 채워 보내는 기본값(be-pack-1 답) */
@@ -1233,8 +1233,8 @@ const SETTINGS_NONE: SettingsView = {
   source: 'none',
   configured: false,
   mode: 'split',
-  origin: { server: '', database: 'AW_Origin', auth: 'windows', user: null, hasStoredPassword: false, trustServerCertificate: false },
-  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: false },
+  origin: { server: '', database: 'AW_Origin', auth: 'windows', user: null, hasStoredPassword: false, rememberPassword: false, trustServerCertificate: false },
+  sandbox: { server: '127.0.0.1,14333', database: 'AW_Sandbox', auth: 'sql', user: 'sa', hasStoredPassword: false, rememberPassword: true },
   backup: { serverPath: null, sharePath: null, importFile: null },
 }
 

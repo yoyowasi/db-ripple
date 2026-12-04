@@ -113,11 +113,15 @@ public sealed class ProfileSettingsService : ISettingsService
                 Origin = new OriginSettingsView
                 {
                     Server = p.Origin.Server, Database = p.Origin.Database, Auth = p.Origin.Auth, User = p.Origin.User,
-                    HasStoredPassword = oKnown, TrustServerCertificate = p.Origin.TrustServerCertificate,
+                    HasStoredPassword = oKnown,
+                    RememberPassword = p.Mode == ServerMode.Split && p.Origin.Auth == SqlAuthKind.Sql && p.Origin.RememberPassword,
+                    TrustServerCertificate = p.Origin.TrustServerCertificate,
                 },
                 Sandbox = new SandboxSettingsView
                 {
-                    Server = p.Sandbox.Server, Database = p.Sandbox.Database, Auth = p.Sandbox.Auth, User = p.Sandbox.User, HasStoredPassword = sKnown,
+                    Server = p.Sandbox.Server, Database = p.Sandbox.Database, Auth = p.Sandbox.Auth, User = p.Sandbox.User,
+                    HasStoredPassword = sKnown,
+                    RememberPassword = p.Sandbox.Auth == SqlAuthKind.Sql && p.Sandbox.RememberPassword,
                 },
                 Backup = p.Backup,
             });
@@ -311,8 +315,8 @@ public sealed class ProfileSettingsService : ISettingsService
         Source = SettingsSource.None,
         Configured = false,
         Mode = ServerMode.Split,
-        Origin = new OriginSettingsView { Database = options.DefaultOriginDb, Auth = SqlAuthKind.Windows, HasStoredPassword = false, TrustServerCertificate = false },
-        Sandbox = new SandboxSettingsView { Server = options.DefaultSandboxServer, Database = options.DefaultSandboxDb, Auth = SqlAuthKind.Sql, User = "sa", HasStoredPassword = false },
+        Origin = new OriginSettingsView { Database = options.DefaultOriginDb, Auth = SqlAuthKind.Windows, HasStoredPassword = false, RememberPassword = false, TrustServerCertificate = false },
+        Sandbox = new SandboxSettingsView { Server = options.DefaultSandboxServer, Database = options.DefaultSandboxDb, Auth = SqlAuthKind.Sql, User = "sa", HasStoredPassword = false, RememberPassword = true },
         Backup = new BackupSettings(),
     };
 
@@ -328,12 +332,12 @@ public sealed class ProfileSettingsService : ISettingsService
             Origin = new OriginSettingsView
             {
                 Server = o.DataSource, Database = env.OriginDb, Auth = o.IntegratedSecurity ? SqlAuthKind.Windows : SqlAuthKind.Sql,
-                User = o.IntegratedSecurity ? null : o.UserID, HasStoredPassword = !string.IsNullOrEmpty(o.Password), TrustServerCertificate = o.TrustServerCertificate,
+                User = o.IntegratedSecurity ? null : o.UserID, HasStoredPassword = !string.IsNullOrEmpty(o.Password), RememberPassword = false, TrustServerCertificate = o.TrustServerCertificate,
             },
             Sandbox = new SandboxSettingsView
             {
                 Server = s.DataSource, Database = env.SandboxDb, Auth = s.IntegratedSecurity ? SqlAuthKind.Windows : SqlAuthKind.Sql,
-                User = s.IntegratedSecurity ? null : s.UserID, HasStoredPassword = !string.IsNullOrEmpty(s.Password),
+                User = s.IntegratedSecurity ? null : s.UserID, HasStoredPassword = !string.IsNullOrEmpty(s.Password), RememberPassword = false,
             },
             Backup = env.Backup,
         };

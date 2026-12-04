@@ -97,11 +97,11 @@ public sealed class SettingsApiTests : IAsyncLifetime
 
     static object Body(string mode = "split", string originServer = "devsql01", string originAuth = "sql", string? originUser = "dev1",
         string? originPassword = Secret, bool remember = true, string sandboxServer = "127.0.0.1,14333", string sandboxDb = "AW_Sandbox",
-        string? sandboxPassword = "Sb!pass", bool trust = false, string originDb = "AW_Origin") => new
+        string? sandboxPassword = "Sb!pass", bool trust = false, string originDb = "AW_Origin", bool? sandboxRemember = null) => new
     {
         mode,
         origin = new { server = originServer, database = originDb, auth = originAuth, user = originUser, password = originPassword, rememberPassword = remember, trustServerCertificate = trust },
-        sandbox = new { server = sandboxServer, database = sandboxDb, auth = "sql", user = "sa", password = sandboxPassword, rememberPassword = remember },
+        sandbox = new { server = sandboxServer, database = sandboxDb, auth = "sql", user = "sa", password = sandboxPassword, rememberPassword = sandboxRemember ?? remember },
         backup = new { serverPath = (string?)null, sharePath = (string?)null, importFile = (string?)null },
     };
 
@@ -136,6 +136,8 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal("split", s.GetProperty("mode").GetString());
         Assert.Equal("127.0.0.1,14333", s.GetProperty("sandbox").GetProperty("server").GetString());
         Assert.False(s.GetProperty("origin").GetProperty("hasStoredPassword").GetBoolean());
+        Assert.False(s.GetProperty("origin").GetProperty("rememberPassword").GetBoolean());
+        Assert.True(s.GetProperty("sandbox").GetProperty("rememberPassword").GetBoolean());
         Assert.False(s.GetProperty("origin").GetProperty("trustServerCertificate").GetBoolean());
     }
 
@@ -166,6 +168,8 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal("profile", s.GetProperty("source").GetString());
         Assert.True(s.GetProperty("configured").GetBoolean());
         Assert.True(s.GetProperty("origin").GetProperty("hasStoredPassword").GetBoolean());
+        Assert.True(s.GetProperty("origin").GetProperty("rememberPassword").GetBoolean());
+        Assert.True(s.GetProperty("sandbox").GetProperty("rememberPassword").GetBoolean());
         Assert.Equal("dev1", s.GetProperty("origin").GetProperty("user").GetString());
 
         // 다시 시작해도 기억한 비밀번호로 연결을 만든다
@@ -178,11 +182,41 @@ public sealed class SettingsApiTests : IAsyncLifetime
     {
         Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Body(remember: false))).StatusCode);
         Assert.False(File.Exists(Path.Combine(dir, ProfileSettingsService.SecretFileName)));
-        Assert.True((await GetSettingsAsync()).GetProperty("configured").GetBoolean());
+        var s = await GetSettingsAsync();
+        Assert.True(s.GetProperty("configured").GetBoolean());
+        Assert.True(s.GetProperty("origin").GetProperty("hasStoredPassword").GetBoolean());
+        Assert.False(s.GetProperty("origin").GetProperty("rememberPassword").GetBoolean());
+        Assert.True(s.GetProperty("sandbox").GetProperty("hasStoredPassword").GetBoolean());
+        Assert.False(s.GetProperty("sandbox").GetProperty("rememberPassword").GetBoolean());
 
         var restarted = NewService();
         Assert.Null(restarted.Initialize());                          // 다시 입력해야 한다
         Assert.False((await restarted.GetAsync(CancellationToken.None)).Configured);
+    }
+
+    [Fact]
+    public async Task Resaving_with_reported_remember_flags_preserves_origin_secret_and_memory_only_sandbox()
+    {
+        Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Body(remember: true, sandboxRemember: false))).StatusCode);
+        var loaded = await GetSettingsAsync();
+        var originRemember = loaded.GetProperty("origin").GetProperty("rememberPassword").GetBoolean();
+        var sandboxRemember = loaded.GetProperty("sandbox").GetProperty("rememberPassword").GetBoolean();
+        Assert.True(originRemember);
+        Assert.False(sandboxRemember);
+        Assert.True(loaded.GetProperty("origin").GetProperty("hasStoredPassword").GetBoolean());
+        Assert.True(loaded.GetProperty("sandbox").GetProperty("hasStoredPassword").GetBoolean());
+
+        Assert.Equal(HttpStatusCode.NoContent,
+            (await PutAsync(Body(originPassword: null, sandboxPassword: null, remember: originRemember, sandboxRemember: sandboxRemember))).StatusCode);
+        Assert.True(File.Exists(Path.Combine(dir, ProfileSettingsService.SecretFileName)));
+
+        var restarted = NewService();
+        Assert.Null(restarted.Initialize());
+        var afterRestart = await restarted.GetAsync(CancellationToken.None);
+        Assert.True(afterRestart.Origin.HasStoredPassword);
+        Assert.True(afterRestart.Origin.RememberPassword);
+        Assert.False(afterRestart.Sandbox.HasStoredPassword);
+        Assert.False(afterRestart.Sandbox.RememberPassword);
     }
 
     [Fact]

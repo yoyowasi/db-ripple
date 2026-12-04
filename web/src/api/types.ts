@@ -516,6 +516,7 @@ export interface SettingsEndpointView {
   auth: AuthKind
   user: string | null
   hasStoredPassword: boolean
+  rememberPassword?: boolean
 }
 export interface SettingsOriginView extends SettingsEndpointView {
   trustServerCertificate: boolean
