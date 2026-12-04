@@ -3,7 +3,7 @@
 // 위: SQL 띠 | 적용 상자. 가운데: 바뀌는 테이블 비교표(합계 줄이 판정). 아래: 고른 테이블의 경로 한 줄 + 좌우 행 비교.
 // 아래 창의 보조 보기로 발동 묶음(DiffGrid)과 전파 그래프(PropagationGraph)를 남긴다(기능을 잃지 않게).
 // 같은 사실은 한 곳에서만: 거부는 결과 자리의 거부 칸 하나, 적용 결과는 결과 자리의 대조표 하나.
-import { computed, defineAsyncComponent, nextTick, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ApplyStatus, PreviewStatus } from '../api/types'
 import ApplyPanel from '../components/ApplyPanel.vue'
 import ApplyResultView from '../components/ApplyResultView.vue'
@@ -40,11 +40,24 @@ const ySplit = useSplitter({ key: 'editor', axis: 'y', min: 44, max: 420, initia
 const editorCollapsed = shallowRef(false)
 const editor = ref<InstanceType<typeof SqlEditor> | null>(null)
 
+const pinfoEl = ref<HTMLDetailsElement | null>(null)
+function onPinfoDoc(e: MouseEvent): void {
+  if (pinfoEl.value?.open && !pinfoEl.value.contains(e.target as Node)) pinfoEl.value.open = false
+}
+function onPinfoEsc(e: KeyboardEvent): void {
+  if (e.key === 'Escape' && pinfoEl.value?.open) {
+    pinfoEl.value.open = false
+    pinfoEl.value.querySelector('summary')?.focus()
+  }
+}
+
 onMounted(() => {
   if (import.meta.env.DEV) void import('../dev/boot').then((m) => m.bootFixture())
   // 돌아왔을 때 현재 SQL을 한 번 분석해 둔다.
   if (store.sql.trim() && !store.analysis) void store.analyzeNow()
+  document.addEventListener('mousedown', onPinfoDoc)
 })
+onBeforeUnmount(() => document.removeEventListener('mousedown', onPinfoDoc))
 
 // ---- SQL 띠 ----
 
@@ -67,10 +80,24 @@ function run(): void {
   if (!runDisabled.value) void store.runPreview()
 }
 
+const MAX_IMAGE_CAP = Number.MAX_SAFE_INTEGER
+
 function onImageCap(e: Event): void {
-  const raw = (e.target as HTMLInputElement).value.trim()
+  const el = e.target as HTMLInputElement
+  const raw = el.value.trim()
+  if (raw === '') {
+    store.imageCap = null
+    return
+  }
   const v = Number(raw)
-  store.imageCap = raw === '' || !Number.isFinite(v) || v <= 0 ? null : Math.floor(v)
+  if (!Number.isFinite(v) || v <= 0) {
+    store.imageCap = null
+    el.value = ''
+    return
+  }
+  const clamped = Math.min(Math.floor(v), MAX_IMAGE_CAP)
+  store.imageCap = clamped
+  if (String(clamped) !== raw) el.value = String(clamped)
 }
 
 const PREVIEW_META: Record<PreviewStatus, string> = {
@@ -254,6 +281,8 @@ const emptyState = computed(() => {
               <input
                 type="number"
                 min="1"
+                :max="MAX_IMAGE_CAP"
+                step="1"
                 placeholder="기본"
                 :value="store.imageCap ?? ''"
                 :disabled="store.running || store.applying"
@@ -262,7 +291,7 @@ const emptyState = computed(() => {
               />
               <span id="cap-desc" class="sr-only">행 이미지 수집 상한. 비우면 서버 기본값을 씁니다.</span>
             </label>
-            <details v-if="store.preview && !store.running" class="pinfo">
+            <details v-if="store.preview && !store.running" ref="pinfoEl" class="pinfo" @keydown="onPinfoEsc">
               <summary>
                 <span role="status">{{ runMeta }}</span>
                 <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
@@ -502,7 +531,6 @@ const emptyState = computed(() => {
 .sqlbox {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
 }
 .bar {
   display: flex;
@@ -587,6 +615,10 @@ const emptyState = computed(() => {
 .ed-body {
   display: flex;
   min-height: 44px;
+  overflow: hidden;
+}
+.ed-body:last-child {
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
 }
 .ed-body > * {
   flex: 1;

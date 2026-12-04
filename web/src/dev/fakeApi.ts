@@ -261,5 +261,15 @@ export async function fakeFetch(id: FixtureId, method: string, url: string, body
     known.consumed = true
     return new Response(null, { status: 204 })
   }
+  if (method === 'GET' && action === 'export') {
+    await delay(80, signal)
+    return json(200, {
+      result: fx.preview(known.createdAt),
+      rowChanges: Array.isArray(fx.eventRows) ? fx.eventRows : [],
+      netChanges: Array.isArray(fx.netRows) ? fx.netRows : [],
+      sql: fx.sql,
+      execSql: [],
+    })
+  }
   return notFound()
 }

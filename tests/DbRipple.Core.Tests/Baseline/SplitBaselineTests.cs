@@ -498,4 +498,12 @@ public class SplitBaselineTests
         }
         finally { Directory.Delete(root, true); }
     }
+
+    [Fact]
+    public void ServerConnections_warnings_handles_malformed_sandbox_connection_string()
+    {
+        var warnings = ServerConnections.Split("Server=dev", "Server=127.0.0.1;BadKeyword=xyz").Warnings();
+        var msg = Assert.Single(warnings);
+        Assert.Contains("형식이 올바르지 않음", msg);
+    }
 }

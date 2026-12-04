@@ -404,8 +404,12 @@ public sealed class SandboxManager(SandboxManagerOptions options, ITriggerAnalyz
         var text = $"{ex.GetType().Name}: {ex.Message}";
         foreach (var cs in new[] { Options.Connections.Sandbox.ConnectionString, Options.Connections.Origin.ConnectionString })
         {
-            var b = new SqlConnectionStringBuilder(cs);
-            if (!string.IsNullOrEmpty(b.Password)) text = text.Replace(b.Password, "***", StringComparison.Ordinal);
+            try
+            {
+                var b = new SqlConnectionStringBuilder(cs);
+                if (!string.IsNullOrEmpty(b.Password)) text = text.Replace(b.Password, "***", StringComparison.Ordinal);
+            }
+            catch (ArgumentException) { }
         }
         return text;
     }

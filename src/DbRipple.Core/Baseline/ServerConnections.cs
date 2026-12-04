@@ -95,8 +95,15 @@ public sealed record ServerConnections(ServerMode Mode, OriginConnection Origin,
     public IReadOnlyList<string> Warnings()
     {
         if (Mode != ServerMode.Split) return [];
-        var ds = new SqlConnectionStringBuilder(Sandbox.ConnectionString).DataSource;
-        return IsLoopback(ds) ? [] : [$"샌드박스 연결의 Data Source({ds})가 루프백이 아님: 샌드박스는 내 PC의 Docker SQL Server여야 한다(복원·DROP을 하는 연결)"];
+        try
+        {
+            var ds = new SqlConnectionStringBuilder(Sandbox.ConnectionString).DataSource;
+            return IsLoopback(ds) ? [] : [$"샌드박스 연결의 Data Source({ds})가 루프백이 아님: 샌드박스는 내 PC의 Docker SQL Server여야 한다(복원·DROP을 하는 연결)"];
+        }
+        catch (ArgumentException)
+        {
+            return ["샌드박스 연결 문자열 형식이 올바르지 않음"];
+        }
     }
 
     /// <summary>Data Source가 이 PC를 가리키는지(tcp:·np:·lpc: 접두사, 포트(,), 인스턴스 이름(\)은 떼고 본다).</summary>

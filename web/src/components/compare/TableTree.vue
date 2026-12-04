@@ -71,7 +71,7 @@ function onKey(e: KeyboardEvent, t: string): void {
 const maxTotal = computed(() => Math.max(1, ...tables.value.map((x) => x.row.total)))
 function bar(it: TItem): { w: string; tone: string } {
   const b = it.row.basis.split(' · ')[0] ?? ''
-  const tone = b.startsWith('FK') ? 'f' : b.includes('트리거') ? 't' : b.startsWith('설명 안 됨') ? 'x' : 'd'
+  const tone = !b || b.startsWith('설명 안 됨') ? 'x' : b.startsWith('FK') ? 'f' : b.includes('트리거') ? 't' : 'd'
   return { w: `${Math.max(4, (it.row.total / maxTotal.value) * 100)}%`, tone }
 }
 const split = (t: string) => {

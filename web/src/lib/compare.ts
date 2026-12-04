@@ -1,6 +1,7 @@
 // 비교 화면(테이블 비교표 · 경로 한 줄)이 쓰는 순수 함수. 입력은 api/types.ts 모양 그대로, 계약에 없는 값은 만들지 않는다.
 import type { Confidence, Firing, PreviewResult } from '../api/types'
 import { mergeNetRows, splitTable } from '../components/rail/rowOps'
+import { RESIDUAL_CATEGORY_LABEL } from './format'
 import { CAUSE_LABEL, causeBreakdown, displayOrder } from './summary'
 
 /** 테이블의 행 있는 묶음들 확신도를 하나로: 모두 확실 · 모두 추론 · 섞임 · 모호/설명 안 됨 포함 */
@@ -96,7 +97,7 @@ export type TableTreeItem =
       cause: { text: string; title: string; certain: boolean; conf: string } | null
       /** 이 테이블을 바꾼 행 있는 묶음 가운데 기준 묶음 밖의 수(같은 행을 다시 바꾼 원인) */
       others: number
-      anchorId: string
+      anchorId: string | null
     }
   | {
       kind: 'trigger'
@@ -175,7 +176,24 @@ export function tableTree(p: PreviewResult): TableTree {
   function emitTable(t: string, level: number, underTrigger: boolean): void {
     if (seen.has(t)) return
     seen.add(t)
-    const a = anchors.get(t)!
+    const a = anchors.get(t)
+    if (!a) {
+      const res = p.residuals.filter((r) => r.table === t)
+      const label = res.some((r) => r.category === 'EXCLUDED_TABLE') ? '감사 제외' : '설명 안 됨'
+      const desc =
+        [...new Set(res.map((r) => RESIDUAL_CATEGORY_LABEL[r.category]))].join(' · ') ||
+        '감사 발동 기록 없이 스냅샷 비교로 관측된 변경'
+      out.push({
+        kind: 'table',
+        key: t,
+        level,
+        row: rowBy.get(t)!,
+        cause: { text: label, title: desc, certain: false, conf: '설명 안 됨' },
+        others: 0,
+        anchorId: null,
+      })
+      return
+    }
     const link = linkOf(a)
     out.push({
       kind: 'table',
