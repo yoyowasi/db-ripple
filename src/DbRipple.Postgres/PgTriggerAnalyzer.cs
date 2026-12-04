@@ -120,8 +120,18 @@ public static partial class PgTriggerAnalyzer
             }
             else if (c == '\'')
             {
+                var backslash = i > 0 && (src[i - 1] is 'E' or 'e') && (i < 2 || !(char.IsLetterOrDigit(src[i - 2]) || src[i - 2] is '_' or '$'));
                 i++;
-                while (i < src.Length && !(src[i] == '\'' && (i + 1 >= src.Length || src[i + 1] != '\''))) i += src[i] == '\'' ? 2 : 1;
+                while (i < src.Length)
+                {
+                    if (backslash && src[i] == '\\') { i += 2; continue; }
+                    if (src[i] == '\'')
+                    {
+                        if (i + 1 < src.Length && src[i + 1] == '\'') { i += 2; continue; }
+                        break;
+                    }
+                    i++;
+                }
                 sb.Append("''");
             }
             else sb.Append(c);

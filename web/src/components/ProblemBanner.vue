@@ -11,6 +11,7 @@ const props = defineProps<{ error: ApiError; title: string }>()
 const sandbox = useSandboxStore()
 const text = computed(() => describeApiError(props.error))
 const needsRefresh = computed(() => props.error.status === 409 && conflictNeedsRefresh(props.error.reason))
+const refreshDisabled = computed(() => sandbox.refreshing || sandbox.status?.state === 'building' || !!sandbox.status?.locked)
 const showProblemTitle = computed(() => {
   const t = props.error.problem?.title
   return !!t && props.error.status !== 0 && !text.value.includes(t)
@@ -35,7 +36,7 @@ const showProblemTitle = computed(() => {
         </li>
       </ul>
       <p v-if="needsRefresh" class="act">
-        <button type="button" class="btn btn-sm" :aria-disabled="sandbox.refreshing" @click="!sandbox.refreshing && sandbox.refresh()">
+        <button type="button" class="btn btn-sm" :aria-disabled="refreshDisabled" @click="!refreshDisabled && sandbox.refresh()">
           샌드박스 새로 고침
         </button>
       </p>

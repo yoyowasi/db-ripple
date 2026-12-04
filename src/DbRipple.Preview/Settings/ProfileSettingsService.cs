@@ -320,24 +320,39 @@ public sealed class ProfileSettingsService : ISettingsService
         Backup = new BackupSettings(),
     };
 
+    static SqlConnectionStringBuilder? TryParseConnection(string cs)
+    {
+        try { return new SqlConnectionStringBuilder(cs); }
+        catch (ArgumentException) { return null; }
+    }
+
     static SettingsView EnvView(EnvSettings env)
     {
-        var o = new SqlConnectionStringBuilder(env.Connections.Origin.ConnectionString);
-        var s = new SqlConnectionStringBuilder(env.Connections.Sandbox.ConnectionString);
+        var o = TryParseConnection(env.Connections.Origin.ConnectionString);
+        var s = TryParseConnection(env.Connections.Sandbox.ConnectionString);
         return new SettingsView
         {
             Source = SettingsSource.Env,
-            Configured = true,
+            Configured = o is not null && s is not null,
             Mode = env.Connections.Mode,
             Origin = new OriginSettingsView
             {
-                Server = o.DataSource, Database = env.OriginDb, Auth = o.IntegratedSecurity ? SqlAuthKind.Windows : SqlAuthKind.Sql,
-                User = o.IntegratedSecurity ? null : o.UserID, HasStoredPassword = !string.IsNullOrEmpty(o.Password), RememberPassword = false, TrustServerCertificate = o.TrustServerCertificate,
+                Server = o?.DataSource ?? "(연결 문자열 형식 오류)",
+                Database = env.OriginDb,
+                Auth = o?.IntegratedSecurity == true ? SqlAuthKind.Windows : SqlAuthKind.Sql,
+                User = o is null || o.IntegratedSecurity ? null : o.UserID,
+                HasStoredPassword = !string.IsNullOrEmpty(o?.Password),
+                RememberPassword = false,
+                TrustServerCertificate = o?.TrustServerCertificate ?? false,
             },
             Sandbox = new SandboxSettingsView
             {
-                Server = s.DataSource, Database = env.SandboxDb, Auth = s.IntegratedSecurity ? SqlAuthKind.Windows : SqlAuthKind.Sql,
-                User = s.IntegratedSecurity ? null : s.UserID, HasStoredPassword = !string.IsNullOrEmpty(s.Password), RememberPassword = false,
+                Server = s?.DataSource ?? "(연결 문자열 형식 오류)",
+                Database = env.SandboxDb,
+                Auth = s?.IntegratedSecurity == true ? SqlAuthKind.Windows : SqlAuthKind.Sql,
+                User = s is null || s.IntegratedSecurity ? null : s.UserID,
+                HasStoredPassword = !string.IsNullOrEmpty(s?.Password),
+                RememberPassword = false,
             },
             Backup = env.Backup,
         };

@@ -91,6 +91,34 @@ async function devFixtureFetch(method: string, url: string, body: string | undef
   return null
 }
 
+async function send(method: string, url: string, headers: Record<string, string>, body: string | undefined, signal?: AbortSignal): Promise<Response> {
+  let res: Response
+  try {
+    res = (await devFixtureFetch(method, url, body, signal)) ?? (await fetch(url, { method, headers, body, signal }))
+  } catch (e) {
+    if (isAbortError(e)) throw e
+    throw new ApiError(0, null, UNREACHABLE_TEXT)
+  }
+
+  if (!res.ok) {
+    const text = await res.text()
+    let json: unknown = undefined
+    if (text) {
+      try {
+        json = JSON.parse(text)
+      } catch {
+        json = undefined
+      }
+    }
+    // ProblemDetails는 숫자 status를 가진 JSON 객체다. 프록시 오류(빈 본문·텍스트)는 problem 없음으로 둔다.
+    const problem =
+      json && typeof json === 'object' && typeof (json as ProblemDetails).status === 'number' ? (json as ProblemDetails) : null
+    const message = problem?.title ?? problem?.detail ?? `HTTP ${res.status}`
+    throw new ApiError(res.status, problem, message)
+  }
+  return res
+}
+
 async function request<T>(method: string, path: string, opts: RequestOptions = {}): Promise<T> {
   let url = BASE + path
   if (opts.query) {
@@ -112,14 +140,7 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     body = JSON.stringify(opts.body)
   }
 
-  let res: Response
-  try {
-    res = (await devFixtureFetch(method, url, body, opts.signal)) ?? (await fetch(url, { method, headers, body, signal: opts.signal }))
-  } catch (e) {
-    if (isAbortError(e)) throw e
-    throw new ApiError(0, null, UNREACHABLE_TEXT)
-  }
-
+  const res = await send(method, url, headers, body, opts.signal)
   const text = await res.text()
   let json: unknown = undefined
   if (text) {
@@ -128,14 +149,6 @@ async function request<T>(method: string, path: string, opts: RequestOptions = {
     } catch {
       json = undefined
     }
-  }
-
-  if (!res.ok) {
-    // ProblemDetails는 숫자 status를 가진 JSON 객체다. 프록시 오류(빈 본문·텍스트)는 problem 없음으로 둔다.
-    const problem =
-      json && typeof json === 'object' && typeof (json as ProblemDetails).status === 'number' ? (json as ProblemDetails) : null
-    const message = problem?.title ?? problem?.detail ?? `HTTP ${res.status}`
-    throw new ApiError(res.status, problem, message)
   }
   return json as T
 }
@@ -215,6 +228,21 @@ export function testSettings(body: SettingsRequest, signal?: AbortSignal): Promi
 
 export function exportUrl(id: string): string {
   return `${BASE}/previews/${encodeURIComponent(id)}/export`
+}
+
+/** 결과 JSON(PreviewRecord)을 요청 키 헤더와 함께 내려받는다(실행 파일 모드 401 방지). */
+export async function exportPreview(id: string, signal?: AbortSignal): Promise<Blob> {
+  const res = await send(
+    'GET',
+    exportUrl(id),
+    {
+      Accept: 'application/json, application/problem+json',
+      [CSRF_HEADER]: requestKey(),
+    },
+    undefined,
+    signal,
+  )
+  return res.blob()
 }
 
 // ---- 오류 문장 ----

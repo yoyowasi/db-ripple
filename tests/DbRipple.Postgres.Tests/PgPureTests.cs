@@ -598,6 +598,12 @@ public class PgPureTests
         Assert.Empty(TriggerExternal("BEGIN NEW.http_status := 200; NEW.pg_notify_at := now(); RETURN NEW; END"));
     }
 
+    [Fact]
+    public void Trigger_analyzer_clean_handles_escape_string_backslash_quotes()
+    {
+        Assert.Contains("dblink", TriggerExternal(@"BEGIN PERFORM E'it\'s ok'; PERFORM dblink('c', 'select 1'); RETURN NULL; END"));
+    }
+
     static IReadOnlyList<string> TriggerExternal(string body)
     {
         var pg = new PgCatalog(Catalog(), [new PgTable(Parent, "s", "parent", "app", 'r', false)],

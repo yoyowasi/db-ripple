@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using DbRipple.Contracts;
 using DbRipple.Core.Baseline;
+using DbRipple.Core.Catalog;
+using DbRipple.Preview;
 using DbRipple.Preview.Settings;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -395,5 +397,46 @@ public sealed class SettingsApiTests : IAsyncLifetime
         // 비밀번호 기억을 끄면 보호가 필요 없어 저장된다.
         Assert.Equal(HttpStatusCode.NoContent, (await PutAsync(Body(remember: false))).StatusCode);
         Assert.False(File.Exists(secretPath));
+    }
+
+    sealed class NullTriggerAnalyzer : ITriggerAnalyzer
+    {
+        public IReadOnlyList<TriggerStaticInfo> Analyze(DbCatalog catalog) => [];
+    }
+
+    [Fact]
+    public async Task Malformed_env_connection_string_returns_200_env_view_without_crashing()
+    {
+        var badEnv = new EnvSettings(
+            ServerConnections.SingleServer("Server=127.0.0.1;BadKeyword=xyz"),
+            "AW_Origin",
+            "AW_Sandbox",
+            new BackupSettings());
+        var svc = new ProfileSettingsService(new ProfileSettingsOptions { DataDir = dir, Env = badEnv }, protector, probe, target);
+        var view = await svc.GetAsync(CancellationToken.None);
+        Assert.Equal(SettingsSource.Env, view.Source);
+        Assert.False(view.Configured);
+        Assert.Equal("(연결 문자열 형식 오류)", view.Origin.Server);
+        Assert.Equal("(연결 문자열 형식 오류)", view.Sandbox.Server);
+    }
+
+    [Fact]
+    public async Task Malformed_connection_string_in_SandboxManager_reports_error_state_instead_of_throwing()
+    {
+        var sbx = new SandboxManager(
+            new SandboxManagerOptions
+            {
+                Connections = ServerConnections.SingleServer("Server=127.0.0.1;BadKeyword=xyz"),
+                OriginDb = "AW_Origin",
+                SandboxDb = "AW_Sandbox",
+                SnapshotDb = "AW_Sandbox_base",
+                BackupPath = "/var/opt/mssql/backup/test.bak",
+                ManifestPath = Path.Combine(dir, "manifest.json"),
+            },
+            new NullTriggerAnalyzer(),
+            TimeProvider.System);
+        var status = await sbx.GetStatusAsync(CancellationToken.None);
+        Assert.Equal(SandboxState.Error, status.State);
+        Assert.False(string.IsNullOrWhiteSpace(status.LastError));
     }
 }
