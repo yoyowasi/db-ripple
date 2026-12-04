@@ -115,6 +115,8 @@ export const usePreviewStore = defineStore('preview', () => {
     if (!text.trim()) {
       analysis.value = null
       analyzeError.value = null
+      rejectDiagnostics.value = []
+      if (runError.value?.status === 422) runError.value = null
       analyzing.value = false
       return
     }
@@ -127,6 +129,7 @@ export const usePreviewStore = defineStore('preview', () => {
       analysis.value = res
       rejectDiagnostics.value = []
       analyzeError.value = null
+      if (runError.value?.status === 422) runError.value = null
     } catch (e) {
       if (isAbortError(e) || mine !== analyzeSeq) return
       analyzeError.value = toApiError(e)
@@ -282,7 +285,11 @@ export const usePreviewStore = defineStore('preview', () => {
       // 편집기 현재 SQL의 해시를 보낸다. 서버가 미리보기의 sqlHash와 대조해 다르면 SQL_HASH_MISMATCH로 막는다.
       const r = await applyPreview(p.previewId, await sqlHash(sql.value), allowKeyset)
       // 동의만 없어서 실행하지 못한 경우: 결과 패널에 실패로 두지 않고 확인 상자가 동의를 받게 한다(미리보기는 그대로 유효).
-      if (r.status === 'precondition_failed' && r.preconditionFailures.includes('WEAK_VERIFICATION_NOT_ACCEPTED')) {
+      if (
+        r.status === 'precondition_failed' &&
+        r.preconditionFailures.length === 1 &&
+        r.preconditionFailures[0] === 'WEAK_VERIFICATION_NOT_ACCEPTED'
+      ) {
         needsWeakConsent.value = true
         return
       }

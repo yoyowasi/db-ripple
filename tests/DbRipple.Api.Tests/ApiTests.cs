@@ -457,4 +457,37 @@ public sealed class ApiTests : IAsyncLifetime
         Assert.True(responses.TryGetProperty("503", out _));
         Assert.Contains("rolled_back_mismatch", text);
     }
+
+    [Fact]
+    public async Task Bad_json_and_wrong_content_type_return_4xx_problem_in_development()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.WebHost.UseTestServer();
+        builder.Logging.ClearProviders();
+        builder.Services.AddDbRippleApi();
+        builder.Services.AddSingleton<ISandboxManager>(new Sandbox(this));
+        builder.Services.AddSingleton<IPreviewPipeline>(new Pipeline(this));
+        builder.Services.AddSingleton<IBatchAnalyzer>(new Analyzer(_ => TestData.Accepted("W_X")));
+        builder.Services.AddSingleton<IPreviewStore>(store);
+        builder.Services.AddSingleton<ICatalogSchemaProvider>(new SchemaProvider(this));
+        builder.Services.AddSingleton<IApplyService>(new ApplySvc(this));
+        await using var devApp = builder.Build();
+        devApp.UseExceptionHandler();
+        devApp.UseStatusCodePages();
+        devApp.MapDbRippleApi();
+        await devApp.StartAsync();
+
+        var devClient = devApp.GetTestClient().WithGuardHeader();
+        var badJson = await devClient.PostAsync("/api/analyze", Json("{ not json"));
+        Assert.Equal(HttpStatusCode.BadRequest, badJson.StatusCode);
+        Assert.Equal("application/problem+json", badJson.Content.Headers.ContentType?.MediaType);
+
+        var badType = await devClient.PostAsync("/api/previews", Json("""{"sql":"DELETE FROM t","options":{"imageCap":"bad"}}"""));
+        Assert.Equal(HttpStatusCode.BadRequest, badType.StatusCode);
+        Assert.Equal("application/problem+json", badType.Content.Headers.ContentType?.MediaType);
+
+        var wrongMedia = await devClient.PostAsync("/api/analyze", new StringContent("hello", Encoding.UTF8, "text/plain"));
+        Assert.Equal(HttpStatusCode.UnsupportedMediaType, wrongMedia.StatusCode);
+        Assert.Equal("application/problem+json", wrongMedia.Content.Headers.ContentType?.MediaType);
+    }
 }
