@@ -172,7 +172,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
       </details>
       <b v-else-if="sandbox.statusError" class="err" role="alert" :title="sandbox.statusError">{{ sandbox.statusError }}</b>
       <span v-else class="muted" role="status">샌드박스 상태 확인 중…</span>
-      <span v-for="f in flags" :key="f.text" class="flag" :class="f.tone">{{ f.text }}</span>
+      <span v-for="f in flags" :key="f.text" class="flag" :class="f.tone" :title="f.text">{{ f.text }}</span>
       <button
         v-if="st"
         type="button"
@@ -209,11 +209,17 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
 .sbar > .dbpair,
 .sbar > .base,
 .sbar > .err {
-  flex: 0 1 auto;
+  flex: 0 2 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.sbar > .flag {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .dbpair {
   color: var(--menu-fg);

@@ -154,11 +154,6 @@ const confirmLabel = computed(() => {
 const canCancel = computed(() => store.running || (!!store.preview && !store.consumed && !store.applying))
 const cancelLabel = computed(() => (store.running ? '중단' : '미리보기 취소'))
 
-const refreshing = computed(() => sandbox.refreshing)
-function refresh(): void {
-  if (!refreshing.value) void sandbox.refresh()
-}
-
 /** "남은 30분"(켜져 있을 때만) */
 const remain = computed(() => applyStatusLine(gate.value).remain)
 const okCount = computed(() => items.value.filter((i) => i.ok).length)
@@ -260,6 +255,10 @@ const sandboxBuilding = computed(
     sandbox.status?.state === 'building' ||
     (status.value === 'committed' && !!store.applyResult?.sandboxRefreshStarted && sandbox.status?.state === 'ready' && !refreshed.value),
 )
+const refreshBusy = computed(() => sandboxBuilding.value || !!sandbox.status?.locked)
+function refresh(): void {
+  if (!refreshBusy.value) void sandbox.refresh()
+}
 /** 결과를 닫고 편집기로 돌아간다(다음 SQL 쓰기). 편집기가 접혀 있으면 본문으로 초점을 옮긴다. */
 function newPreview(): void {
   if (sandboxBuilding.value) return
@@ -313,10 +312,11 @@ function newPreview(): void {
           type="button"
           class="btn"
           :class="{ 'btn-primary': status !== 'committed' }"
-          :aria-disabled="refreshing"
+          :aria-disabled="refreshBusy"
+          :title="sandboxBuilding ? '기준선을 다 만들면 켜집니다' : sandbox.status?.locked ? '다른 미리보기·적용이 끝나면 켜집니다' : undefined"
           @click="refresh"
         >
-          {{ refreshing ? '새로 고치는 중…' : '샌드박스 새로 고침' }}
+          {{ sandboxBuilding ? '새로 고치는 중…' : '샌드박스 새로 고침' }}
         </button>
       </div>
     </template>

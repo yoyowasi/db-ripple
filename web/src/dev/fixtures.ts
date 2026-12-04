@@ -1301,7 +1301,7 @@ export const FIXTURES: Record<FixtureId, Fixture> = {
     autoRun: false,
     settings: SETTINGS_NONE,
     sandbox: { state: 'error', baselineAt: null, fingerprintMatch: true, locked: false, manifest: null },
-    sandboxProblem: { status: 503, title: 'SQL Server에 연결할 수 없습니다' },
+    sandboxProblem: { status: 503, title: 'DB 서버에 연결할 수 없습니다' },
   }),
   settings: variant('settings', '설정 · 저장된 프로필', { autoRun: false, settings: SETTINGS_PROFILE, sandbox: SPLIT_SANDBOX }),
   env: variant('env', '설정 · 환경 변수(읽기 전용)', {

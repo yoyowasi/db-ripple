@@ -11,8 +11,8 @@ namespace DbRipple.Api.Middleware;
 /// 예외 → ProblemDetails(§4 C5, AD9). 형식으로 가른다(하위 형식이 먼저).
 /// <list type="bullet">
 /// <item><see cref="PreviewConflictException"/>(잠금, 구축 중, 기준선 없음, 지문 불일치, 계속 오염) 409. 확장 속성 <c>reason</c>에 <see cref="ConflictReason"/>(LOCKED·BUILDING·NO_BASELINE·FINGERPRINT_MISMATCH·DIRTY).</item>
-/// <item><see cref="SandboxUnavailableException"/>(SQL Server 연결 끊김, E20) 503.</item>
-/// <item><see cref="ArgumentException"/> 400, <see cref="NotImplementedException"/> 501.</item>
+/// <item><see cref="SandboxUnavailableException"/>(DB 서버 연결 끊김, E20) 503.</item>
+/// <item><see cref="BadHttpRequestException"/>(잘못된 JSON·형식 400/413/415)와 <see cref="ArgumentException"/> 400, <see cref="NotImplementedException"/> 501.</item>
 /// <item>그 밖의 <see cref="InvalidOperationException"/>(실행기 SET 옵션 점검 실패 같은 내부 오류) 500. 예전에는 409로 나갔다(2주차 인계 7).</item>
 /// <item>그 밖의 예외도 500으로 처리한다(.NET 10 기본 처리기가 원본 예외를 로그에 남기지 않게). 요청 취소만 기본 처리기에 넘긴다.</item>
 /// </list>
@@ -25,8 +25,14 @@ internal sealed class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger, I
         var (status, title) = exception switch
         {
             PreviewConflictException => (StatusCodes.Status409Conflict, "지금 처리할 수 없는 상태입니다"),
-            SandboxUnavailableException => (StatusCodes.Status503ServiceUnavailable, "SQL Server에 연결할 수 없습니다"),
+            SandboxUnavailableException => (StatusCodes.Status503ServiceUnavailable, "DB 서버에 연결할 수 없습니다"),
             NotImplementedException => (StatusCodes.Status501NotImplemented, "아직 구현되지 않았습니다"),
+            BadHttpRequestException bad => (bad.StatusCode, bad.StatusCode switch
+            {
+                StatusCodes.Status413PayloadTooLarge => "요청 본문이 너무 큽니다",
+                StatusCodes.Status415UnsupportedMediaType => "지원하지 않는 요청 형식입니다",
+                _ => "요청이 올바르지 않습니다",
+            }),
             ArgumentException => (StatusCodes.Status400BadRequest, "요청이 올바르지 않습니다"),
             OperationCanceledException when httpContext.RequestAborted.IsCancellationRequested => (0, (string?)null),
             _ => (StatusCodes.Status500InternalServerError, "서버 내부 오류입니다"),

@@ -44,18 +44,20 @@ select {
   font: 12px var(--mono);
   height: 22px;
   min-height: 0;
-  max-width: 300px;
+  max-width: 200px;
   padding: 0 6px;
   color: #e6f0f5;
   background: #1f3340;
   border: 1px solid var(--menu-ctl);
 }
-@media (max-width: 1280px) {
+@media (max-width: 1480px) {
   .tag {
     display: none;
   }
+}
+@media (max-width: 1280px) {
   select {
-    max-width: 180px;
+    max-width: 150px;
   }
 }
 </style>
