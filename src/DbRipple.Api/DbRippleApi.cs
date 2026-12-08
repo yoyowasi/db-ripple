@@ -41,6 +41,17 @@ public static class DbRippleApi
         return services;
     }
 
+    /// <summary>
+    /// 없는 /api 경로를 404 문제 응답으로 돌려준다. GET·HEAD만 받는다: 모든 메서드를 받으면
+    /// 잘못된 Content-Type의 POST가 415 대신 이 폴백의 404로 가려진다(#50). 다른 메서드는 라우팅이 405를 준다.
+    /// </summary>
+    public static IEndpointRouteBuilder MapDbRippleApiFallback(this IEndpointRouteBuilder app)
+    {
+        app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "없는 API 경로입니다"))
+            .WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]));
+        return app;
+    }
+
     /// <summary>§6.4 엔드포인트를 등록한다. 호출 전에 app.UseExceptionHandler()를 둘 것.</summary>
     public static IEndpointRouteBuilder MapDbRippleApi(this IEndpointRouteBuilder app)
     {

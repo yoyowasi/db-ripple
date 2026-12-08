@@ -138,7 +138,8 @@ public sealed class CrossSiteRequestGuardTests
     {
         var (app, client, probe) = await StartAsync();
         await using var server = app;
-        foreach (var origin in new[] { "https://evil.example", "http://127.0.0.1:9999", "http://127.0.0.1.evil.example:5080", "https://127.0.0.1:5080", "null" })
+        foreach (var origin in new[] { "https://evil.example", "http://127.0.0.1:9999", "http://127.0.0.1.evil.example:5080", "https://127.0.0.1:5080", "null",
+                     "http://[::1]:9999", "https://[::1]:5080", "http://[::2]:5080", "http://[0:0:0:0:0:0:0:1]:5080" })
             await AssertForbiddenProblemAsync(await SendAsync(client, HttpMethod.Post, "/api/sandbox/refresh", Guard, ("Origin", origin)));
         Assert.Equal(0, probe.RefreshStarts);
     }

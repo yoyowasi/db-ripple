@@ -398,7 +398,12 @@ public sealed class SandboxManager(SandboxManagerOptions options, ITriggerAnalyz
         AuditNotLast = m.Tables.Count(t => t.AuditOrder.Insert == CaptureManifest.None || t.AuditOrder.Update == CaptureManifest.None || t.AuditOrder.Delete == CaptureManifest.None),
     };
 
+    public const string MalformedConnectionStringError =
+        "연결 문자열 형식이 올바르지 않습니다. 원문에 비밀번호 조각이 섞일 수 있어 오류 문장은 표시하지 않습니다. 설정이나 환경 변수의 연결 문자열을 확인하세요.";
+
     // 예외 → 상태 화면용 문장. 연결 문자열 값이 섞여 있으면 가린다.
+    // 연결 문자열을 해석하지 못하면 비밀번호를 찾아 가릴 수 없다. 이때 예외 문장에는
+    // 따옴표 없는 ';' 뒤 비밀번호 조각이 키워드 이름으로 실릴 수 있으므로(예: Keyword not supported: 'cd') 고정 문구만 돌려준다.
     string Describe(Exception ex)
     {
         var text = $"{ex.GetType().Name}: {ex.Message}";
@@ -409,7 +414,10 @@ public sealed class SandboxManager(SandboxManagerOptions options, ITriggerAnalyz
                 var b = new SqlConnectionStringBuilder(cs);
                 if (!string.IsNullOrEmpty(b.Password)) text = text.Replace(b.Password, "***", StringComparison.Ordinal);
             }
-            catch (ArgumentException) { }
+            catch (Exception parse) when (parse is ArgumentException or FormatException or InvalidOperationException)
+            {
+                return MalformedConnectionStringError;
+            }
         }
         return text;
     }
