@@ -475,12 +475,16 @@ public sealed class ApiTests : IAsyncLifetime
         devApp.UseExceptionHandler();
         devApp.UseStatusCodePages();
         devApp.MapDbRippleApi();
+        devApp.MapDbRippleApiFallback(); // Host와 같은 폴백: 이게 415를 404로 가리지 않는지가 #50의 회귀 지점
         await devApp.StartAsync();
 
         var devClient = devApp.GetTestClient().WithGuardHeader();
         var badJson = await devClient.PostAsync("/api/analyze", Json("{ not json"));
         Assert.Equal(HttpStatusCode.BadRequest, badJson.StatusCode);
         Assert.Equal("application/problem+json", badJson.Content.Headers.ContentType?.MediaType);
+        var badJsonBody = await badJson.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("JsonException", badJsonBody);
+        Assert.DoesNotContain("Failed to read parameter", badJsonBody);
 
         var badType = await devClient.PostAsync("/api/previews", Json("""{"sql":"DELETE FROM t","options":{"imageCap":"bad"}}"""));
         Assert.Equal(HttpStatusCode.BadRequest, badType.StatusCode);
@@ -489,5 +493,12 @@ public sealed class ApiTests : IAsyncLifetime
         var wrongMedia = await devClient.PostAsync("/api/analyze", new StringContent("hello", Encoding.UTF8, "text/plain"));
         Assert.Equal(HttpStatusCode.UnsupportedMediaType, wrongMedia.StatusCode);
         Assert.Equal("application/problem+json", wrongMedia.Content.Headers.ContentType?.MediaType);
+
+        // 없는 경로: GET은 폴백의 404 문제 응답, 다른 메서드는 라우팅의 405(폴백이 GET·HEAD만 받으므로)
+        var missingGet = await devClient.GetAsync("/api/nope");
+        Assert.Equal(HttpStatusCode.NotFound, missingGet.StatusCode);
+        Assert.Equal("application/problem+json", missingGet.Content.Headers.ContentType?.MediaType);
+        var missingPost = await devClient.PostAsync("/api/nope", Json("{}"));
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, missingPost.StatusCode);
     }
 }

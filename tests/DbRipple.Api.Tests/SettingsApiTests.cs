@@ -439,4 +439,35 @@ public sealed class SettingsApiTests : IAsyncLifetime
         Assert.Equal(SandboxState.Error, status.State);
         Assert.False(string.IsNullOrWhiteSpace(status.LastError));
     }
+
+    [Fact]
+    public async Task Malformed_connection_string_error_never_shows_a_password_fragment()
+    {
+        // 비밀번호에 ';'가 섞였는데 따옴표가 없으면 뒷부분(Tail7q9z)이 알 수 없는 키워드로 해석돼 예외 문장에 실린다.
+        var sbx = new SandboxManager(
+            new SandboxManagerOptions
+            {
+                Connections = ServerConnections.SingleServer("Server=127.0.0.1;User Id=sa;Password=Head4x;Tail7q9z=1"),
+                OriginDb = "AW_Origin",
+                SandboxDb = "AW_Sandbox",
+                SnapshotDb = "AW_Sandbox_base",
+                BackupPath = "/var/opt/mssql/backup/test.bak",
+                ManifestPath = Path.Combine(dir, "manifest.json"),
+            },
+            new NullTriggerAnalyzer(),
+            TimeProvider.System);
+        // 기준선 구축은 연결 문자열을 바로 해석하므로 SqlClient의 "Keyword not supported: 'tail7q9z'"가 나는 경로다.
+        sbx.StartRefresh();
+        SandboxStatus status;
+        var until = DateTime.UtcNow.AddSeconds(10);
+        do
+        {
+            await Task.Delay(50);
+            status = await sbx.GetStatusAsync(CancellationToken.None);
+        } while (status.State == SandboxState.Building && DateTime.UtcNow < until);
+        Assert.Equal(SandboxState.Error, status.State);
+        Assert.Equal(SandboxManager.MalformedConnectionStringError, status.LastError);
+        Assert.DoesNotContain("tail7q9z", status.LastError!, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Head4x", status.LastError!, StringComparison.Ordinal);
+    }
 }

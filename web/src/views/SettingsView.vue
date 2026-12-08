@@ -34,7 +34,10 @@ const form = reactive({
 
 const isEnv = computed(() => view.value?.source === 'env')
 const isPostgres = computed(() => sandbox.status?.engine === 'postgres')
-const firstRun = computed(() => !!view.value && !view.value.configured && !isPostgres.value)
+// 환경 변수 모드는 화면에서 저장할 수 없으므로 "처음 실행, [저장]하세요" 안내를 띄우지 않는다.
+// 환경 변수가 있는데 configured=false면 연결 문자열 형식이 잘못된 것이다(envBroken).
+const firstRun = computed(() => !!view.value && !view.value.configured && !isPostgres.value && !isEnv.value)
+const envBroken = computed(() => isEnv.value && !view.value?.configured)
 const split = computed(() => form.mode === 'split')
 
 function fill(v: SettingsView): void {
@@ -252,6 +255,9 @@ const pwHint = (stored: boolean, auth: AuthKind): string | undefined =>
         <div>
           <strong>환경 변수로 설정됨</strong>
           DBRIPPLE_*_CONNECTION 환경 변수가 있어 그 값을 씁니다. 이 화면에서는 읽기만 되고 바꿀 수 없습니다. 바꾸려면 환경 변수를 지우고 실행 파일을 다시 여세요.
+          <template v-if="envBroken">
+            <br />환경 변수의 연결 문자열을 읽지 못했습니다. 형식을 확인하세요(<code>;</code>가 든 비밀번호는 따옴표로 감쌉니다).
+          </template>
         </div>
       </div>
 

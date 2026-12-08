@@ -161,8 +161,7 @@ if (!exeMode) app.MapOpenApi();
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.MapDbRippleApi();
-app.MapFallback("/api/{**path}", () => TypedResults.Problem(statusCode: StatusCodes.Status404NotFound, title: "없는 API 경로입니다"))
-    .WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]));
+app.MapDbRippleApiFallback();
 app.MapFallbackToFile("index.html").WithMetadata(new HttpMethodMetadata([HttpMethods.Get, HttpMethods.Head]));
 var hasWebRoot = File.Exists(Path.Combine(app.Environment.WebRootPath ?? "", "index.html"));
 if (exeMode && !hasWebRoot)
