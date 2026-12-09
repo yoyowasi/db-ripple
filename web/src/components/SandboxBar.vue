@@ -191,7 +191,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
           </template>
         </div>
       </details>
-      <span v-else-if="sandbox.noSession" class="err">세션 만료</span>
+      <!-- NO_SESSION은 만료가 아니라 실행 파일이 연 창이 아니라는 뜻. 배너 제목과 같은 말을 쓴다. -->
+      <span v-else-if="sandbox.noSession" class="err" :title="sandbox.noSession.message">이 창에서는 쓸 수 없음</span>
       <b v-else-if="sandbox.statusError" class="err" role="alert" :title="sandbox.statusError">{{ sandbox.statusError }}</b>
       <span v-else class="muted" role="status">샌드박스 상태 확인 중…</span>
       <span v-for="f in flags" :key="f.text" class="flag" :class="f.tone" :title="f.text">{{ f.text }}</span>
@@ -206,7 +207,12 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
         @blur="disarm"
         @keydown.esc="disarm"
       >
-        {{ sandbox.refreshing ? '새로 고치는 중…' : armed ? '한 번 더 누르면 새로 고침' : needsConfirm ? '샌드박스 새로 고침…' : '샌드박스 새로 고침' }}
+        <template v-if="sandbox.refreshing">새로 고치는 중…</template>
+        <!-- 두 번째 누름의 결과([적용] 막힘)는 툴팁만으론 못 보고 지나치므로 글자로 둔다. 좁은 폭은 같은 폭의 짧은 문구로. -->
+        <template v-else-if="armed"
+          ><span class="arm-l">한 번 더 누르면 새로 고침([적용] 막힘)</span><span class="arm-s">[적용] 막힘 · 다시 누르기</span></template
+        >
+        <template v-else>{{ needsConfirm ? '샌드박스 새로 고침…' : '샌드박스 새로 고침' }}</template>
       </button>
       <button type="button" class="btn btn-sm thm" :aria-pressed="theme === 'dark'" title="어두운 테마" @click="toggle">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
@@ -396,6 +402,18 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
   gap: 6px;
   /* 테마 단추를 새로 고침에서 떼어 잘못 누르지 않게(진단 F22) */
   margin-left: 10px;
+}
+.arm-s {
+  display: none;
+}
+/* 긴 문구는 1500px에서도 경고 표시(인스턴스 경고 등)를 더 줄이므로 FHD 폭에서만 쓴다. */
+@media (max-width: 1679px) {
+  .arm-l {
+    display: none;
+  }
+  .arm-s {
+    display: inline;
+  }
 }
 @media (max-width: 1280px) {
   .sbar {
