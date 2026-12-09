@@ -406,6 +406,13 @@ a {
   opacity: 0.5;
   cursor: not-allowed;
 }
+:root[data-theme='dark'] .btn-danger:disabled,
+:root[data-theme='dark'] .btn-danger[aria-disabled='true'] {
+  opacity: 1;
+  background: var(--err-bg);
+  border-color: color-mix(in srgb, var(--err) 45%, var(--line));
+  color: var(--err-ink);
+}
 
 input[type='text'],
 input[type='number'],
