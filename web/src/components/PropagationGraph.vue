@@ -135,7 +135,8 @@ watch(
     if (!old || old[0] !== graph) {
       window.clearTimeout(drawTimer)
       drawing.value = !reducedMotion()
-      if (drawing.value) drawTimer = window.setTimeout(() => (drawing.value = false), 1600)
+      // 마지막 단계 시작(최대 0.5초) + 노드 지연 0.15초 + 움직임 0.25초 뒤에 그리기 상태를 끈다
+      if (drawing.value) drawTimer = window.setTimeout(() => (drawing.value = false), 950)
     }
     await nextTick()
     await twoFrames()
@@ -185,7 +186,8 @@ const summary = computed(() => (props.graph ? summaryLine(props.graph, props.fir
 const zeroTotal = computed(() => model.value?.collapsibleZeroRows ?? 0)
 
 const zoomPct = computed(() => Math.round(viewport.value.zoom * 100))
-const drawStep = computed(() => Math.min(0.22, 0.9 / Math.max(1, model.value?.maxRank ?? 1)))
+// 순차 등장의 단계 간격. 한 요소의 움직임은 250ms 이하(DESIGN.md)라 간격도 짧게, 전체가 0.5초 안에 끝나게 한다.
+const drawStep = computed(() => Math.min(0.12, 0.5 / Math.max(1, model.value?.maxRank ?? 1)))
 
 // 경로 강조: 마우스 > 포커스 > 레일·탐색기 hover(hoveredTable)
 const active = computed(() => {

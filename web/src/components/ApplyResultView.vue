@@ -484,7 +484,8 @@ function samePair(p: { previewKey: Parameters<typeof keyText>[0]; actualKey: Par
 }
 .cn {
   display: block;
-  color: var(--muted);
+  /* 수정 칸 바탕(--chg-bg) 위에서는 --muted가 4.5:1에 못 미쳐(밝은 4.50·어두운 약 4.37) 본문 잉크를 쓴다 */
+  color: var(--fg);
 }
 del {
   background: var(--del-bg);

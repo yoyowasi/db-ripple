@@ -1,6 +1,6 @@
 /*
  * 전역 토큰과 공용 클래스. 바탕·강조 색은 docs/mockups/r2/3-compare.html, 연산·그래프 색은 a-workbench-v6.html 에서 왔다.
- * 테마는 <html data-theme="light|dark">(lib/theme.ts)가 정한다. 반경은 --r(4px) 한 단계.
+ * 테마는 <html data-theme="light|dark">(lib/theme.ts)가 정한다. 반경은 --r(8px)·--r-lg(12px)와 알약 99px 세 가지(DESIGN.md).
  *
  * 토큰 이름
  *  글꼴·치수   --ui --mono --fs --r --gx --menu-h
@@ -364,7 +364,8 @@ a {
 .btn-sm {
   padding: 2px 8px;
 }
-/* 주(.btn-primary) = 원본 적용 같은 결정(브랜드 초록) · 실행(.btn-ink) = 진한 잉크 · 파괴 확정(.btn-danger) = 빨강 */
+/* 주(.btn-primary) = 다음으로 가는 주 행동(청록: 적용 뒤 [새 미리보기], 오래된 기준선의 [샌드박스 새로 고침], 설정 [저장]) ·
+   실행(.btn-ink) = 진한 잉크([원본에 적용…]은 같은 잉크의 .go) · 파괴 확정(.btn-danger) = 빨강(확인 상자의 확정 단추) */
 .btn-primary,
 .btn-danger,
 .btn-ink {
@@ -553,7 +554,7 @@ select:hover {
   right: 6px;
   bottom: -1px;
   height: 2px;
-  border-radius: 2px;
+  border-radius: 99px;
   background: var(--line);
   transform: scaleX(0);
   transform-origin: center;

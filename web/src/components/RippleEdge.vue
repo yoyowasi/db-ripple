@@ -58,6 +58,8 @@ const labelStyle = computed(() => ({
     >
       <title>{{ data?.title }}</title>
     </path>
+    <!-- 설명 안 됨 = 이중선: 굵은 선 가운데를 바탕색으로 비워 두 줄로 보이게 한다(원인 트리·범례와 같은 문법) -->
+    <path v-if="data?.edge.confidence === 'unexplained'" class="rgap" :d="path[0]" aria-hidden="true" />
   </g>
   <EdgeLabelRenderer>
     <div
@@ -89,10 +91,22 @@ const labelStyle = computed(() => ({
 .rpath.c-inferred {
   stroke-dasharray: 8 5;
 }
-.rpath.c-ambiguous,
-.rpath.c-unexplained {
+.rpath.c-ambiguous {
   stroke-dasharray: 2 5;
   stroke-linecap: round;
+}
+/* 설명 안 됨: 굵은 실선 + 가운데 바탕색 선 = 이중선(모호의 점선과 구별) */
+g > .rpath.c-unexplained {
+  stroke-width: 4.4;
+}
+.rgap {
+  fill: none;
+  stroke: var(--panel);
+  stroke-width: 1.4;
+  pointer-events: none;
+}
+.dim > .rgap {
+  opacity: 0.28;
 }
 .tone-direct {
   --tone: var(--k-direct);
@@ -133,7 +147,7 @@ const labelStyle = computed(() => ({
   padding: 0 8px;
   font: 600 12px / 20px var(--ui);
   white-space: nowrap;
-  border-radius: 999px;
+  border-radius: 99px;
   border: 1.3px solid var(--tone);
   background: var(--panel);
   color: var(--tone-text, var(--tone));
@@ -155,25 +169,16 @@ const labelStyle = computed(() => ({
   .drawing .rpath {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-    animation: rg-edraw 0.4s var(--ease) var(--dl) forwards;
-  }
-  /* 추론 간선은 점선이 흐른다(확실한 실선과 구분) */
-  .flow-wrap:not(.drawing) .rpath.c-inferred {
-    animation: rg-flow 1.1s linear infinite;
+    animation: rg-edraw 0.25s var(--ease) var(--dl) forwards;
   }
   .drawing .rlabel {
     opacity: 0;
-    animation: rg-efade 0.16s linear calc(var(--dl) + 0.2s) forwards;
+    animation: rg-efade 0.12s linear calc(var(--dl) + 0.15s) forwards;
   }
 }
 @keyframes rg-edraw {
   to {
     stroke-dashoffset: 0;
-  }
-}
-@keyframes rg-flow {
-  to {
-    stroke-dashoffset: -13;
   }
 }
 @keyframes rg-efade {

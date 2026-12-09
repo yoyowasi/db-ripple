@@ -855,7 +855,7 @@ function newPreview(): void {
 .condrow .gdet:has(summary) {
   padding: 8px 12px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r);
 }
 .lock {
   font-size: 12px;
@@ -982,7 +982,7 @@ function newPreview(): void {
   .done path {
     stroke-dasharray: 16;
     stroke-dashoffset: 16;
-    animation: dr-draw 0.45s 0.15s var(--ease) forwards;
+    animation: dr-draw 0.25s 0.05s var(--ease) forwards;
   }
 }
 </style>

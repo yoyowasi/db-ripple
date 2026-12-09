@@ -327,7 +327,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
   width: min(420px, calc(100vw - 32px));
   padding: 12px 14px;
   border: 1px solid var(--ctl);
-  border-radius: 6px;
+  border-radius: var(--r);
   background: var(--panel);
   color: var(--fg);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
