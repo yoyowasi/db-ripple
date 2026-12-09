@@ -313,14 +313,12 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   display: inline-block;
   min-width: 40px;
   margin-right: 8px;
-  padding: 0 6px;
-  border-radius: 3px;
-  color: #fff;
+  padding: 0 8px;
+  border-radius: 99px;
+  /* 진한 연산 색(--*-mk) 위 글자: 토큰의 반전 잉크(밝은 테마 흰색, 어두운 테마 진한 바탕색) */
+  color: var(--panel);
   font-size: 12px;
   text-align: center;
-}
-:root[data-theme='dark'] .op {
-  color: #0a1020;
 }
 .op.del {
   background: var(--del-mk);
@@ -336,7 +334,7 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   margin-left: 6px;
   padding: 0 5px;
   border: 1px solid var(--ctl);
-  border-radius: 3px;
+  border-radius: 99px;
   color: var(--muted);
   font: 500 12px / 1.5 var(--ui);
 }

@@ -278,19 +278,19 @@ const split = (t: string) => {
 }
 .barc .trk {
   display: block;
-  border-radius: 9px;
+  border-radius: 99px;
   background: var(--line);
 }
 .barc i {
   display: block;
   height: 6px;
-  border-radius: 9px;
+  border-radius: 99px;
   background: var(--c);
   transform-origin: left;
 }
 @media (prefers-reduced-motion: no-preference) {
   .barc i {
-    animation: tt-grow 0.7s 0.2s var(--ease) both;
+    animation: tt-grow 0.25s var(--ease) both;
   }
 }
 @keyframes tt-grow {

@@ -6,7 +6,7 @@ import { CONFIDENCE_LINE, TONE_LEGEND } from '../lib/graphStyle'
 /** expanded: 팝오버 안에서 쓴다("읽는 법"을 접지 않고 다 보인다) */
 defineProps<{ present: LegendPresence; expanded?: boolean }>()
 
-const DASH: Record<string, string | undefined> = { certain: undefined, inferred: '8 5', ambiguous: '2 5', unexplained: '2 5' }
+const DASH: Record<string, string | undefined> = { certain: undefined, inferred: '8 5', ambiguous: '2 5', unexplained: undefined }
 const OP_TEXT = {
   del: '빨강 카드 · 빼기 = 행 삭제',
   upd: '호박색 카드 · 연필 = 행 수정',
@@ -23,7 +23,12 @@ const OP_TEXT = {
         <template v-for="(c, i) in present.confidences" :key="c">
           <span v-if="i > 0" aria-hidden="true">·</span>
           <svg class="lg" viewBox="0 0 36 10" aria-hidden="true">
-            <path d="M1 5H35" :stroke-dasharray="DASH[c]" :stroke-linecap="c === 'certain' || c === 'inferred' ? 'butt' : 'round'" />
+            <!-- 설명 안 됨은 이중선(그래프 간선·원인 트리와 같은 문법) -->
+            <template v-if="c === 'unexplained'">
+              <path d="M1 3.2H35" />
+              <path d="M1 6.8H35" />
+            </template>
+            <path v-else d="M1 5H35" :stroke-dasharray="DASH[c]" :stroke-linecap="c === 'certain' || c === 'inferred' ? 'butt' : 'round'" />
           </svg>
           {{ CONFIDENCE_LINE[c] }}
         </template>
@@ -124,7 +129,7 @@ const OP_TEXT = {
 }
 .sw-keys {
   width: 22px;
-  border-radius: 7px;
+  border-radius: var(--r);
   background: var(--warn-bg);
   border: 1px solid var(--warn);
 }
@@ -138,13 +143,13 @@ const OP_TEXT = {
 }
 .sw-st {
   width: 22px;
-  border-radius: 7px;
+  border-radius: var(--r);
   background: var(--st-bg);
   border: 1px solid var(--st-s);
 }
 .sw-proc {
   width: 22px;
-  border-radius: 7px;
+  border-radius: var(--r);
   background: var(--nd-proc);
   border: 1.6px solid var(--nd-proc-s);
 }
@@ -153,7 +158,7 @@ const OP_TEXT = {
 }
 .sw-tg {
   width: 22px;
-  border-radius: 7px;
+  border-radius: var(--r);
   background: var(--nd-trig);
   border: 1.6px solid var(--k-fires);
 }
@@ -165,7 +170,7 @@ const OP_TEXT = {
   flex: none;
   width: 22px;
   height: 4px;
-  border-radius: 2px;
+  border-radius: 99px;
   background: var(--tone);
 }
 b[class^='tone-'] {

@@ -260,6 +260,26 @@ watch(
   },
 )
 const sqlOneLine = computed(() => store.sql.replace(/\s+/g, ' ').trim())
+
+// 접힌 SQL 한 줄의 구문 색: 편집기(SqlEditor 강조)와 같은 색(키워드 --code-kw 600 · 숫자 --code-num · 문자열 --ok).
+// v-html 없이 조각으로 그린다(SQL 원문을 HTML로 해석하지 않게).
+const SQL_KW = new Set(
+  'SELECT INSERT INTO VALUES UPDATE SET DELETE FROM WHERE AND OR NOT NULL IS IN LIKE BETWEEN EXISTS JOIN INNER LEFT RIGHT OUTER ON AS TOP EXEC EXECUTE GO MERGE OUTPUT DROP TABLE CREATE ALTER TRUNCATE BEGIN COMMIT ROLLBACK TRAN TRANSACTION DEFAULT ORDER BY GROUP HAVING DISTINCT CASE WHEN THEN ELSE END RETURNING CALL DO'.split(' '),
+)
+type SqlTok = { t: string; k: 'kw' | 'num' | 'str' | null }
+const sqlTokens = computed<SqlTok[]>(() => {
+  const src = sqlOneLine.value
+  const out: SqlTok[] = []
+  let last = 0
+  for (const m of src.matchAll(/('(?:[^']|'')*'?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)/g)) {
+    const i = m.index ?? 0
+    if (i > last) out.push({ t: src.slice(last, i), k: null })
+    out.push({ t: m[0], k: m[1] ? 'str' : m[2] ? 'num' : SQL_KW.has(m[0].toUpperCase()) ? 'kw' : null })
+    last = i + m[0].length
+  }
+  if (last < src.length) out.push({ t: src.slice(last), k: null })
+  return out
+})
 function expandEditor(): void {
   editorCollapsed.value = false
   void nextTick(() => editor.value?.focusAt(1, 1))
@@ -292,8 +312,13 @@ const emptyState = computed(() => {
             <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path :d="editorCollapsed ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'" /></svg>
             SQL
           </button>
-          <!-- 접혀 있으면 SQL 한 줄을 보이고, 누르면 펴서 편집기로 초점을 옮긴다 -->
-          <button v-if="editorCollapsed && sqlOneLine" type="button" class="oneline" title="SQL 펴기" @click="expandEditor">{{ sqlOneLine }}</button>
+          <!-- 접혀 있으면 구문 색을 입힌 SQL 한 줄과 [SQL 펴기]를 보인다. 한 줄을 눌러도 펴지고 편집기로 초점이 간다 -->
+          <template v-if="editorCollapsed && sqlOneLine">
+            <button type="button" class="oneline" title="눌러서 SQL 펴기" @click="expandEditor">
+              <span v-for="(tk, i) in sqlTokens" :key="i" :class="tk.k ?? undefined">{{ tk.t }}</span>
+            </button>
+            <button type="button" class="btn btn-sm" aria-controls="ed-body" @click="expandEditor">SQL 펴기</button>
+          </template>
           <span v-else class="sp"></span>
           <!-- 거부 칸이 이유를 말할 때는 같은 문장을 화면에 두 번 쓰지 않는다(화면 읽기 프로그램용으로만 남김) -->
           <span v-if="runBlockedReason" id="run-why" class="hint why" :class="{ 'sr-only': whyHidden }">{{ runBlockedReason }}</span>
@@ -581,6 +606,16 @@ const emptyState = computed(() => {
   white-space: nowrap;
   cursor: text;
 }
+.oneline .kw {
+  color: var(--code-kw);
+  font-weight: 600;
+}
+.oneline .num {
+  color: var(--code-num);
+}
+.oneline .str {
+  color: var(--ok);
+}
 .oneline:hover {
   border-color: var(--line);
   background: var(--sunk);
@@ -661,7 +696,7 @@ const emptyState = computed(() => {
   overflow: auto;
   padding: 12px 14px;
   border: 1px solid var(--ctl);
-  border-radius: 6px;
+  border-radius: var(--r);
   background: var(--panel);
   box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
 }
@@ -713,12 +748,23 @@ const emptyState = computed(() => {
 }
 
 /* 아래 두 칸: 왼쪽 결과(원인) | 오른쪽 검토(값 → 적용) */
+/* 두 칸은 틈 없는 한 판(시안 A 검토대): 바깥 테두리·모서리는 판 하나가 갖고, 칸 사이는 1px 선 하나로 나눈다 */
 .work {
   flex: 1;
   min-height: 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 480px;
-  gap: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+}
+.work > .box {
+  border: 0;
+  border-radius: 0;
+}
+.work > .review {
+  border-left: 1px solid var(--line);
 }
 .result {
   min-height: 0;
@@ -760,6 +806,8 @@ const emptyState = computed(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* 검토 칸은 바탕 한 단계(--bg)로 왼쪽 원인 칸과 구별하고, 아래 결정 칸만 판 색 */
+  background: var(--bg);
 }
 .rbody {
   flex: 1;
@@ -812,6 +860,7 @@ const emptyState = computed(() => {
   border-radius: var(--r);
   font-size: 13px;
   font-weight: 600;
+  background: var(--panel);
   cursor: pointer;
 }
 .mark input {
@@ -829,6 +878,7 @@ const emptyState = computed(() => {
 .review .decide {
   flex: none;
   border-top: 1px solid var(--line);
+  background: var(--panel);
 }
 .pad {
   padding: 10px 14px;
@@ -902,6 +952,10 @@ const emptyState = computed(() => {
   }
   .work {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .work > .review {
+    border-top: 1px solid var(--line);
+    border-left: 0;
   }
   .result {
     min-height: 620px;

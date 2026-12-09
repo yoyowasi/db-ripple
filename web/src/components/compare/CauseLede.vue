@@ -158,7 +158,7 @@ const ops = computed(() => {
   width: 200px;
   height: 6px;
   overflow: hidden;
-  border-radius: 3px;
+  border-radius: 99px;
   background: var(--sunk);
 }
 .stack i {

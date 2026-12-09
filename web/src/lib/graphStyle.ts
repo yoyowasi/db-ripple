@@ -78,7 +78,7 @@ export const CONFIDENCE_LINE: Record<Confidence, string> = {
   certain: '실선 확실',
   inferred: '파선 추론',
   ambiguous: '점선 모호',
-  unexplained: '점선 설명 안 됨',
+  unexplained: '이중선 설명 안 됨',
 }
 
 /** 범례 "읽는 법"의 간선 줄 */

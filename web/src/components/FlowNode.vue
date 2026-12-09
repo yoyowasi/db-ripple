@@ -36,7 +36,7 @@ const cls = computed(() => {
 /** 첫 그리기: 들어오는 간선이 그려진 뒤 노드가 떠오른다(문장은 바로) */
 const popDelay = computed(() => {
   const r = props.data.rank
-  return { '--dl': `${(r > 0 ? (r - 1) * ctx.drawStep.value + 0.22 : 0).toFixed(2)}s` }
+  return { '--dl': `${(r > 0 ? (r - 1) * ctx.drawStep.value + 0.15 : 0).toFixed(2)}s` }
 })
 
 const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.showZeroRows.value ? '접기' : '보기'}`)
@@ -175,7 +175,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   padding: 0 18px 0 16px;
   background: var(--st-bg);
   border-color: var(--st-s);
-  border-radius: 999px;
+  border-radius: 99px;
   color: var(--st-fg);
 }
 .t-statement .ni {
@@ -202,7 +202,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   padding: 0 18px 0 16px;
   background: var(--nd-proc);
   border: 2px solid var(--nd-proc-s);
-  border-radius: 25px;
+  border-radius: 99px;
   color: var(--nd-t);
 }
 .t-procedureCall .ni {
@@ -232,7 +232,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   font: 600 12px / 15px var(--ui);
   color: var(--nd-t);
   border: 1px dashed var(--nd-proc-s);
-  border-radius: 999px;
+  border-radius: 99px;
 }
 .l2 {
   font-size: 12px;
@@ -296,7 +296,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   color: var(--warn);
   background: var(--warn-bg);
   border: 1px solid var(--warn);
-  border-radius: 999px;
+  border-radius: 99px;
   white-space: nowrap;
 }
 .num {
@@ -308,7 +308,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   height: 22px;
   padding: 0 4px;
   border: 1px solid var(--nd-s);
-  border-radius: 999px;
+  border-radius: 99px;
   background: var(--panel);
   color: var(--fg);
   font: 700 12px var(--mono);
@@ -395,7 +395,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   padding: 0 14px 0 12px;
   background: var(--nd-trig);
   border-color: var(--k-fires);
-  border-radius: 999px;
+  border-radius: 99px;
 }
 .t-trigger.unobs .box {
   border-style: dashed;
@@ -424,7 +424,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
   height: 26px;
   padding: 0 12px;
   border: 1px solid var(--ctl);
-  border-radius: 999px;
+  border-radius: 99px;
   background: var(--panel);
   color: var(--fg);
   font: 600 12px var(--ui);
@@ -451,7 +451,7 @@ const chipText = computed(() => `0행 쓰기 ${props.data.zeroChip}건 · ${ctx.
 /* 첫 그리기(리디자인 시안의 순차 등장): 문장 → 직접 → FK → 트리거 순으로 노드가 떠오른다. .drawing은 PropagationGraph가 붙인다. */
 @media (prefers-reduced-motion: no-preference) {
   .drawing .rn {
-    animation: dr-pop 0.4s var(--ease) var(--dl) both;
+    animation: dr-pop 0.25s var(--ease) var(--dl) both;
   }
 }
 /* 배율 80% 미만: 부가 줄·순번·문장 둘째 줄을 숨기고 결과 글자를 키운다(.lo는 PropagationGraph가 붙인다). 이름은 폭 어림이 깨지지 않게 그대로 둔다. */
