@@ -1,0 +1,794 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T01:12:32.156Z",
+  "title": "Design System: db-ripple",
+  "extensions": {
+    "colorMeta": {
+      "bg": {
+        "role": "neutral",
+        "displayName": "종이 바탕 (Pale Sage Paper)",
+        "canonical": "oklch(97.2% 0.003 128.5)",
+        "darkValue": "#111715",
+        "usage": "앱 전체 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 128.5)",
+          "oklch(26.0% 0.001 128.5)",
+          "oklch(37.0% 0.002 128.5)",
+          "oklch(48.0% 0.003 128.5)",
+          "oklch(60.0% 0.003 128.5)",
+          "oklch(72.0% 0.002 128.5)",
+          "oklch(84.0% 0.001 128.5)",
+          "oklch(95.0% 0.000 128.5)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "상자 흰색 (Panel White)",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "darkValue": "#18201d",
+        "usage": "상자·표·입력·단추 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.0% 0.000 89.9)",
+          "oklch(37.0% 0.000 89.9)",
+          "oklch(48.0% 0.000 89.9)",
+          "oklch(60.0% 0.000 89.9)",
+          "oklch(72.0% 0.000 89.9)",
+          "oklch(84.0% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "sunk": {
+        "role": "neutral",
+        "displayName": "오목 면 (Sunken Sage)",
+        "canonical": "oklch(95.5% 0.005 145.5)",
+        "darkValue": "#202a26",
+        "usage": "표 머리·합계·마우스 올림·칩 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 145.5)",
+          "oklch(26.0% 0.002 145.5)",
+          "oklch(37.0% 0.003 145.5)",
+          "oklch(48.0% 0.005 145.5)",
+          "oklch(60.0% 0.005 145.5)",
+          "oklch(72.0% 0.004 145.5)",
+          "oklch(84.0% 0.002 145.5)",
+          "oklch(95.0% 0.001 145.5)"
+        ]
+      },
+      "fg": {
+        "role": "neutral",
+        "displayName": "잉크 (Forest Ink)",
+        "canonical": "oklch(23.7% 0.015 174.6)",
+        "darkValue": "#e7eeeb",
+        "usage": "본문 글자, 잉크 단추 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.002 174.6)",
+          "oklch(26.0% 0.006 174.6)",
+          "oklch(37.0% 0.010 174.6)",
+          "oklch(48.0% 0.015 174.6)",
+          "oklch(60.0% 0.015 174.6)",
+          "oklch(72.0% 0.011 174.6)",
+          "oklch(84.0% 0.006 174.6)",
+          "oklch(95.0% 0.002 174.6)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "흐린 글자 (Lichen Grey)",
+        "canonical": "oklch(52.2% 0.018 176.5)",
+        "darkValue": "#8a9893",
+        "usage": "보조 글자, sunk 위 4.5:1",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 176.5)",
+          "oklch(26.0% 0.007 176.5)",
+          "oklch(37.0% 0.012 176.5)",
+          "oklch(48.0% 0.017 176.5)",
+          "oklch(60.0% 0.018 176.5)",
+          "oklch(72.0% 0.013 176.5)",
+          "oklch(84.0% 0.007 176.5)",
+          "oklch(95.0% 0.003 176.5)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "선 (Hairline)",
+        "canonical": "oklch(92.0% 0.008 151.9)",
+        "darkValue": "#2a3430",
+        "usage": "상자 테두리·줄 구분",
+        "tonalRamp": [
+          "oklch(15.0% 0.001 151.9)",
+          "oklch(26.0% 0.003 151.9)",
+          "oklch(37.0% 0.005 151.9)",
+          "oklch(48.0% 0.007 151.9)",
+          "oklch(60.0% 0.008 151.9)",
+          "oklch(72.0% 0.005 151.9)",
+          "oklch(84.0% 0.003 151.9)",
+          "oklch(95.0% 0.001 151.9)"
+        ]
+      },
+      "ctl": {
+        "role": "neutral",
+        "displayName": "조작 테두리 (Control Edge)",
+        "canonical": "oklch(64.5% 0.017 170.7)",
+        "darkValue": "#5f6d68",
+        "usage": "단추·입력·팝오버 테두리",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 170.7)",
+          "oklch(26.0% 0.007 170.7)",
+          "oklch(37.0% 0.011 170.7)",
+          "oklch(48.0% 0.016 170.7)",
+          "oklch(60.0% 0.017 170.7)",
+          "oklch(72.0% 0.012 170.7)",
+          "oklch(84.0% 0.007 170.7)",
+          "oklch(95.0% 0.003 170.7)"
+        ]
+      },
+      "tick": {
+        "role": "neutral",
+        "displayName": "눈금 (Tick)",
+        "canonical": "oklch(71.4% 0.015 169.1)",
+        "darkValue": "#46524d",
+        "usage": "경로 화살표·스크롤 막대",
+        "tonalRamp": [
+          "oklch(15.0% 0.002 169.1)",
+          "oklch(26.0% 0.006 169.1)",
+          "oklch(37.0% 0.010 169.1)",
+          "oklch(48.0% 0.015 169.1)",
+          "oklch(60.0% 0.015 169.1)",
+          "oklch(72.0% 0.011 169.1)",
+          "oklch(84.0% 0.006 169.1)",
+          "oklch(95.0% 0.002 169.1)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "깊은 청록 (Deep Ledger Teal)",
+        "canonical": "oklch(47.4% 0.084 177.1)",
+        "darkValue": "#4fc3ab",
+        "usage": "포커스·고른 탭·링크·선택 줄·안전한 주 단추",
+        "tonalRamp": [
+          "oklch(15.0% 0.013 177.1)",
+          "oklch(26.0% 0.034 177.1)",
+          "oklch(37.0% 0.057 177.1)",
+          "oklch(48.0% 0.080 177.1)",
+          "oklch(60.0% 0.084 177.1)",
+          "oklch(72.0% 0.059 177.1)",
+          "oklch(84.0% 0.034 177.1)",
+          "oklch(95.0% 0.013 177.1)"
+        ]
+      },
+      "accent-fg": {
+        "role": "primary",
+        "displayName": "청록 위 글자",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "darkValue": "#0b1a16",
+        "usage": "accent 채움 위 글자",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.0% 0.000 89.9)",
+          "oklch(37.0% 0.000 89.9)",
+          "oklch(48.0% 0.000 89.9)",
+          "oklch(60.0% 0.000 89.9)",
+          "oklch(72.0% 0.000 89.9)",
+          "oklch(84.0% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "ok": {
+        "role": "tertiary",
+        "displayName": "통과 초록 (Pass Green)",
+        "canonical": "oklch(51.5% 0.112 156.5)",
+        "darkValue": "#58c88c",
+        "usage": "정상·통과·확인함",
+        "tonalRamp": [
+          "oklch(15.0% 0.017 156.5)",
+          "oklch(26.0% 0.045 156.5)",
+          "oklch(37.0% 0.076 156.5)",
+          "oklch(48.0% 0.106 156.5)",
+          "oklch(60.0% 0.112 156.5)",
+          "oklch(72.0% 0.078 156.5)",
+          "oklch(84.0% 0.045 156.5)",
+          "oklch(95.0% 0.017 156.5)"
+        ]
+      },
+      "ok-bg": {
+        "role": "tertiary",
+        "displayName": "통과 바탕",
+        "canonical": "oklch(95.0% 0.021 161.5)",
+        "darkValue": "#13301f",
+        "usage": "통과 배너·칩 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 161.5)",
+          "oklch(26.0% 0.008 161.5)",
+          "oklch(37.0% 0.014 161.5)",
+          "oklch(48.0% 0.020 161.5)",
+          "oklch(60.0% 0.021 161.5)",
+          "oklch(72.0% 0.014 161.5)",
+          "oklch(84.0% 0.008 161.5)",
+          "oklch(95.0% 0.003 161.5)"
+        ]
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "트리거 황색 글자 (Trigger Amber Ink)",
+        "canonical": "oklch(53.3% 0.109 70.7)",
+        "darkValue": "#e8b254",
+        "usage": "트리거·추론·미확인 글자",
+        "tonalRamp": [
+          "oklch(15.0% 0.016 70.7)",
+          "oklch(26.0% 0.044 70.7)",
+          "oklch(37.0% 0.074 70.7)",
+          "oklch(48.0% 0.104 70.7)",
+          "oklch(60.0% 0.109 70.7)",
+          "oklch(72.0% 0.077 70.7)",
+          "oklch(84.0% 0.044 70.7)",
+          "oklch(95.0% 0.016 70.7)"
+        ]
+      },
+      "warn-bg": {
+        "role": "secondary",
+        "displayName": "황색 바탕",
+        "canonical": "oklch(96.0% 0.030 85.6)",
+        "darkValue": "#332a14",
+        "usage": "경고 배너·트리거 알약 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.004 85.6)",
+          "oklch(26.0% 0.012 85.6)",
+          "oklch(37.0% 0.020 85.6)",
+          "oklch(48.0% 0.028 85.6)",
+          "oklch(60.0% 0.030 85.6)",
+          "oklch(72.0% 0.021 85.6)",
+          "oklch(84.0% 0.012 85.6)",
+          "oklch(95.0% 0.004 85.6)"
+        ]
+      },
+      "err": {
+        "role": "tertiary",
+        "displayName": "파괴 빨강 (Destructive Red)",
+        "canonical": "oklch(55.8% 0.171 30.8)",
+        "darkValue": "#ef7b69",
+        "usage": "삭제·원본 확정·설명 안 됨·오류",
+        "tonalRamp": [
+          "oklch(15.0% 0.026 30.8)",
+          "oklch(26.0% 0.069 30.8)",
+          "oklch(37.0% 0.116 30.8)",
+          "oklch(48.0% 0.163 30.8)",
+          "oklch(60.0% 0.171 30.8)",
+          "oklch(72.0% 0.120 30.8)",
+          "oklch(84.0% 0.069 30.8)",
+          "oklch(95.0% 0.026 30.8)"
+        ]
+      },
+      "err-bg": {
+        "role": "tertiary",
+        "displayName": "빨강 바탕",
+        "canonical": "oklch(94.9% 0.019 33.4)",
+        "darkValue": "#33201c",
+        "usage": "오류 배너·칩 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 33.4)",
+          "oklch(26.0% 0.008 33.4)",
+          "oklch(37.0% 0.013 33.4)",
+          "oklch(48.0% 0.018 33.4)",
+          "oklch(60.0% 0.019 33.4)",
+          "oklch(72.0% 0.014 33.4)",
+          "oklch(84.0% 0.008 33.4)",
+          "oklch(95.0% 0.003 33.4)"
+        ]
+      },
+      "err-ink": {
+        "role": "tertiary",
+        "displayName": "빨강 글자 (Red Ink)",
+        "canonical": "oklch(46.5% 0.150 30.9)",
+        "darkValue": "#ffa596",
+        "usage": "err-bg 위 작은 글자, 4.5:1",
+        "tonalRamp": [
+          "oklch(15.0% 0.023 30.9)",
+          "oklch(26.0% 0.060 30.9)",
+          "oklch(37.0% 0.102 30.9)",
+          "oklch(48.0% 0.143 30.9)",
+          "oklch(60.0% 0.150 30.9)",
+          "oklch(72.0% 0.105 30.9)",
+          "oklch(84.0% 0.060 30.9)",
+          "oklch(95.0% 0.023 30.9)"
+        ]
+      },
+      "danger-fg": {
+        "role": "tertiary",
+        "displayName": "빨강 단추 글자",
+        "canonical": "oklch(100.0% 0.000 89.9)",
+        "darkValue": "#1a0d0a",
+        "usage": ".btn-danger 글자",
+        "tonalRamp": [
+          "oklch(15.0% 0.000 89.9)",
+          "oklch(26.0% 0.000 89.9)",
+          "oklch(37.0% 0.000 89.9)",
+          "oklch(48.0% 0.000 89.9)",
+          "oklch(60.0% 0.000 89.9)",
+          "oklch(72.0% 0.000 89.9)",
+          "oklch(84.0% 0.000 89.9)",
+          "oklch(95.0% 0.000 89.9)"
+        ]
+      },
+      "del-bg": {
+        "role": "secondary",
+        "displayName": "삭제 바탕",
+        "canonical": "oklch(91.7% 0.033 31.6)",
+        "darkValue": "#45211b",
+        "usage": "행 비교 삭제 칸",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 31.6)",
+          "oklch(26.0% 0.013 31.6)",
+          "oklch(37.0% 0.022 31.6)",
+          "oklch(48.0% 0.032 31.6)",
+          "oklch(60.0% 0.033 31.6)",
+          "oklch(72.0% 0.023 31.6)",
+          "oklch(84.0% 0.013 31.6)",
+          "oklch(95.0% 0.005 31.6)"
+        ]
+      },
+      "del-fg": {
+        "role": "secondary",
+        "displayName": "삭제 글자",
+        "canonical": "oklch(46.5% 0.150 30.9)",
+        "darkValue": "#ffa596",
+        "usage": "삭제 숫자·칸 글자",
+        "tonalRamp": [
+          "oklch(15.0% 0.023 30.9)",
+          "oklch(26.0% 0.060 30.9)",
+          "oklch(37.0% 0.102 30.9)",
+          "oklch(48.0% 0.143 30.9)",
+          "oklch(60.0% 0.150 30.9)",
+          "oklch(72.0% 0.105 30.9)",
+          "oklch(84.0% 0.060 30.9)",
+          "oklch(95.0% 0.023 30.9)"
+        ]
+      },
+      "add-bg": {
+        "role": "secondary",
+        "displayName": "추가 바탕",
+        "canonical": "oklch(93.4% 0.031 159.1)",
+        "darkValue": "#143823",
+        "usage": "행 비교 추가 칸",
+        "tonalRamp": [
+          "oklch(15.0% 0.005 159.1)",
+          "oklch(26.0% 0.012 159.1)",
+          "oklch(37.0% 0.021 159.1)",
+          "oklch(48.0% 0.029 159.1)",
+          "oklch(60.0% 0.031 159.1)",
+          "oklch(72.0% 0.021 159.1)",
+          "oklch(84.0% 0.012 159.1)",
+          "oklch(95.0% 0.005 159.1)"
+        ]
+      },
+      "add-fg": {
+        "role": "secondary",
+        "displayName": "추가 글자",
+        "canonical": "oklch(44.7% 0.096 156.7)",
+        "darkValue": "#86e0ad",
+        "usage": "추가 숫자·칸 글자",
+        "tonalRamp": [
+          "oklch(15.0% 0.014 156.7)",
+          "oklch(26.0% 0.038 156.7)",
+          "oklch(37.0% 0.065 156.7)",
+          "oklch(48.0% 0.091 156.7)",
+          "oklch(60.0% 0.096 156.7)",
+          "oklch(72.0% 0.067 156.7)",
+          "oklch(84.0% 0.038 156.7)",
+          "oklch(95.0% 0.014 156.7)"
+        ]
+      },
+      "chg-bg": {
+        "role": "secondary",
+        "displayName": "수정 바탕",
+        "canonical": "oklch(93.7% 0.066 90.3)",
+        "darkValue": "#463a12",
+        "usage": "수정 셀(AG Grid)",
+        "tonalRamp": [
+          "oklch(15.0% 0.010 90.3)",
+          "oklch(26.0% 0.026 90.3)",
+          "oklch(37.0% 0.045 90.3)",
+          "oklch(48.0% 0.063 90.3)",
+          "oklch(60.0% 0.066 90.3)",
+          "oklch(72.0% 0.046 90.3)",
+          "oklch(84.0% 0.026 90.3)",
+          "oklch(95.0% 0.010 90.3)"
+        ]
+      },
+      "k-direct": {
+        "role": "secondary",
+        "displayName": "직접 회색 (Direct Slate)",
+        "canonical": "oklch(46.5% 0.019 171.9)",
+        "darkValue": "#8a9893",
+        "usage": "직접 원인 꼬리표·레일·간선",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 171.9)",
+          "oklch(26.0% 0.008 171.9)",
+          "oklch(37.0% 0.013 171.9)",
+          "oklch(48.0% 0.018 171.9)",
+          "oklch(60.0% 0.019 171.9)",
+          "oklch(72.0% 0.013 171.9)",
+          "oklch(84.0% 0.008 171.9)",
+          "oklch(95.0% 0.003 171.9)"
+        ]
+      },
+      "k-fk": {
+        "role": "secondary",
+        "displayName": "FK 파랑 (Cascade Blue)",
+        "canonical": "oklch(53.0% 0.188 263.1)",
+        "darkValue": "#7ba2ff",
+        "usage": "FK 연쇄 원인",
+        "tonalRamp": [
+          "oklch(15.0% 0.028 263.1)",
+          "oklch(26.0% 0.075 263.1)",
+          "oklch(37.0% 0.127 263.1)",
+          "oklch(48.0% 0.178 263.1)",
+          "oklch(60.0% 0.188 263.1)",
+          "oklch(72.0% 0.131 263.1)",
+          "oklch(84.0% 0.075 263.1)",
+          "oklch(95.0% 0.028 263.1)"
+        ]
+      },
+      "bg-fk": {
+        "role": "secondary",
+        "displayName": "FK 바탕",
+        "canonical": "oklch(93.9% 0.023 264.5)",
+        "darkValue": "#1a2a4a",
+        "usage": "FK 꼬리표·알약 바탕",
+        "tonalRamp": [
+          "oklch(15.0% 0.003 264.5)",
+          "oklch(26.0% 0.009 264.5)",
+          "oklch(37.0% 0.016 264.5)",
+          "oklch(48.0% 0.022 264.5)",
+          "oklch(60.0% 0.023 264.5)",
+          "oklch(72.0% 0.016 264.5)",
+          "oklch(84.0% 0.009 264.5)",
+          "oklch(95.0% 0.003 264.5)"
+        ]
+      },
+      "k-fires": {
+        "role": "secondary",
+        "displayName": "트리거 황색 선 (Trigger Amber)",
+        "canonical": "oklch(58.4% 0.121 70.5)",
+        "darkValue": "#e8b254",
+        "usage": "트리거 선·번개·미확인 점선 테두리(글자에는 warn)",
+        "tonalRamp": [
+          "oklch(15.0% 0.018 70.5)",
+          "oklch(26.0% 0.048 70.5)",
+          "oklch(37.0% 0.082 70.5)",
+          "oklch(48.0% 0.115 70.5)",
+          "oklch(60.0% 0.121 70.5)",
+          "oklch(72.0% 0.085 70.5)",
+          "oklch(84.0% 0.048 70.5)",
+          "oklch(95.0% 0.018 70.5)"
+        ]
+      },
+      "k-call": {
+        "role": "secondary",
+        "displayName": "호출 초록",
+        "canonical": "oklch(51.5% 0.112 156.5)",
+        "darkValue": "#58c88c",
+        "usage": "프로시저 호출 간선",
+        "tonalRamp": [
+          "oklch(15.0% 0.017 156.5)",
+          "oklch(26.0% 0.045 156.5)",
+          "oklch(37.0% 0.076 156.5)",
+          "oklch(48.0% 0.106 156.5)",
+          "oklch(60.0% 0.112 156.5)",
+          "oklch(72.0% 0.078 156.5)",
+          "oklch(84.0% 0.045 156.5)",
+          "oklch(95.0% 0.017 156.5)"
+        ]
+      }
+    },
+    "extraTokens": {
+      "note": "frontmatter에 올리지 않은 실제 토큰(main.css). 연산 칩·빗금·그래프 노드·문장 알약·코드 색·메뉴 줄.",
+      "light": {
+        "--del-mk": "#c4402e",
+        "--add-mk": "#1d7a4c",
+        "--chg-mk": "#946010",
+        "--hatch": "#e3e8e4",
+        "--bg-trg": "#fbf1dc",
+        "--k-blocked": "#c4402e",
+        "--nd": "#fff",
+        "--nd-s": "#7d8a85",
+        "--nd-stmt": "#e1f1ed",
+        "--nd-stmt-s": "#0e6b5b",
+        "--nd-trig": "#fbf1dc",
+        "--nd-proc": "#e3f3ea",
+        "--nd-proc-s": "#1d7a4c",
+        "--nd-t": "#17211e",
+        "--nd-t2": "#4f5d58",
+        "--halo": "#fff",
+        "--st-bg": "#17211e",
+        "--st-s": "#17211e",
+        "--st-fg": "#f2f5f3",
+        "--st-fg2": "#c3ccc8",
+        "--st-verb": "#8fdcc9",
+        "--code-kw": "#0e6b5b",
+        "--code-num": "#946010",
+        "--code-cm": "#6b7773",
+        "--sel": "rgba(14, 107, 91, 0.18)",
+        "--menu-bg": "#fff",
+        "--menu-fg": "#3f4a46",
+        "--menu-fg-strong": "#17211e",
+        "--menu-ctl": "#84918c",
+        "--menu-focus": "#0e6b5b"
+      },
+      "dark": {
+        "--del-mk": "#ef7b69",
+        "--add-mk": "#58c88c",
+        "--chg-mk": "#e8b254",
+        "--hatch": "#222c28",
+        "--bg-trg": "#332a14",
+        "--k-blocked": "#ef7b69",
+        "--nd": "#202a26",
+        "--nd-s": "#5f6d68",
+        "--nd-stmt": "#163129",
+        "--nd-stmt-s": "#4fc3ab",
+        "--nd-trig": "#332a14",
+        "--nd-proc": "#13301f",
+        "--nd-proc-s": "#58c88c",
+        "--nd-t": "#e7eeeb",
+        "--nd-t2": "#9fb0aa",
+        "--halo": "#18201d",
+        "--st-bg": "#163129",
+        "--st-s": "#4fc3ab",
+        "--st-fg": "#eef5f2",
+        "--st-fg2": "#c0ccc7",
+        "--st-verb": "#8fdcc9",
+        "--code-kw": "#6fd6bf",
+        "--code-num": "#e8b254",
+        "--code-cm": "#84918c",
+        "--sel": "rgba(79, 195, 171, 0.25)",
+        "--menu-bg": "#18201d",
+        "--menu-fg": "#b5c2bd",
+        "--menu-fg-strong": "#e7eeeb",
+        "--menu-ctl": "#5f6d68",
+        "--menu-focus": "#4fc3ab"
+      },
+      "legacyAliases": "--bg-elev --bg-sunken --fg-muted --border --radius --gutter --sans --accent-soft --info --info-bg --changed-bg --volatile(-bg) --derived(-bg) --cm-* : 옮기는 중인 별칭, 시스템 아님"
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "원인 문장",
+        "purpose": "CauseLede 한 문장. 1360px 이하 18px, 굵은 숫자 750, keep-all."
+      },
+      "headline": {
+        "displayName": "상자 제목",
+        "purpose": "적용 확인 상자·거부 상자 제목."
+      },
+      "title": {
+        "displayName": "고른 테이블",
+        "purpose": "오른쪽 검토 칸의 테이블 이름(mono)."
+      },
+      "body": {
+        "displayName": "본문",
+        "purpose": "앱 기본 13px(--fs), tnum."
+      },
+      "label": {
+        "displayName": "꼬리표",
+        "purpose": "칩·표 머리·원인 꼬리표·범례·hint."
+      },
+      "data": {
+        "displayName": "데이터",
+        "purpose": "SQL·식별자·값·입력란. 트리 숫자 열 14px, 합계 16px 700."
+      }
+    },
+    "shadows": [
+      {
+        "name": "popover",
+        "value": "0 8px 24px rgb(0 0 0 / 0.18)",
+        "purpose": "미리보기 정보·샌드박스 상태 팝오버(떠 있는 층만)."
+      },
+      {
+        "name": "modal",
+        "value": "0 12px 32px rgb(0 0 0 / 0.25)",
+        "purpose": "적용 확인 <dialog>. ::backdrop rgb(10 14 22 / 0.45)."
+      },
+      {
+        "name": "node-ring",
+        "value": "0 0 0 2px var(--accent)",
+        "purpose": "전파 그래프 노드 선택 링(올림은 1px)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "--m-in",
+        "value": "150ms",
+        "purpose": "올림·탭 밑줄 펼침 등 들어오는 상태 전환."
+      },
+      {
+        "name": "--m-out",
+        "value": "120ms",
+        "purpose": "기본 상태 전환(배경·테두리·글자색)."
+      },
+      {
+        "name": "--m-press",
+        "value": "90ms",
+        "purpose": "누름 scale(0.97~0.98)."
+      },
+      {
+        "name": "--ease",
+        "value": "cubic-bezier(0.2, 0.7, 0.2, 1)",
+        "purpose": "모든 상태 전환의 곡선."
+      },
+      {
+        "name": "dr-pop",
+        "value": "250ms --ease, translateY(6px) scale(0.98) → 제자리",
+        "purpose": "확인 상자 열림."
+      },
+      {
+        "name": "dr-fade",
+        "value": "200ms linear",
+        "purpose": "모달 배경."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "prefers-reduced-motion: reduce → transition·animation 모두 none",
+        "purpose": "전역 끄기(main.css)."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "review-narrow",
+        "value": "1360px",
+        "note": "이하에서 오른쪽 검토 칸 480→420px, 원인 문장 18px"
+      },
+      {
+        "name": "stack-fallback",
+        "value": "999px",
+        "note": "이하 한 칸 쌓기(지원 범위 밖, 데스크톱 1280~1440+만 대상)"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "보조 단추",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "기본 윤곽 단추. 미리보기 취소, 샌드박스 새로 고침 등 대부분의 동작.",
+      "html": "<button class=\"ds-btn\">미리보기 취소</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border:1px solid var(--ctl,#84918c);border-radius:var(--r,8px);background:var(--panel,#fff);color:var(--fg,#17211e);font:500 13px/1.4 var(--ui,'Pretendard Variable',sans-serif);cursor:pointer;transition:background-color 120ms cubic-bezier(.2,.7,.2,1),border-color 120ms cubic-bezier(.2,.7,.2,1),transform 90ms cubic-bezier(.2,.7,.2,1)}.ds-btn:hover,.ds-btn:focus-visible{background:var(--sunk,#eef1ee);border-color:var(--muted,#5f6d69)}.ds-btn:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-btn:active{transform:scale(.97)}"
+    },
+    {
+      "name": "주 단추",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "청록 채움. 안전한 주 동작(급한 샌드박스 새로 고침, 설정 저장)에만.",
+      "html": "<button class=\"ds-btn-primary\">저장</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;padding:4px 12px;border:1px solid var(--accent,#0e6b5b);border-radius:var(--r,8px);background:var(--accent,#0e6b5b);color:var(--accent-fg,#fff);font:600 13px/1.4 var(--ui,'Pretendard Variable',sans-serif);cursor:pointer;transition:background-color 120ms cubic-bezier(.2,.7,.2,1),transform 90ms cubic-bezier(.2,.7,.2,1)}.ds-btn-primary:hover,.ds-btn-primary:focus-visible{background:color-mix(in srgb,var(--accent,#0e6b5b) 86%,var(--panel,#fff))}.ds-btn-primary:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-btn-primary:active{transform:scale(.97)}"
+    },
+    {
+      "name": "파괴 확정 단추",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "확인 상자 안의 원본 적용 확정 단추 하나에만 쓰는 빨강 채움.",
+      "html": "<button class=\"ds-btn-danger\">원본 AW_Origin에 적용</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:4px 12px;border:1px solid var(--err,#c4402e);border-radius:var(--r,8px);background:var(--err,#c4402e);color:var(--danger-fg,#fff);font:600 13px/1.4 var(--ui,'Pretendard Variable',sans-serif);cursor:pointer;transition:background-color 120ms cubic-bezier(.2,.7,.2,1),transform 90ms cubic-bezier(.2,.7,.2,1)}.ds-btn-danger:hover,.ds-btn-danger:focus-visible{background:color-mix(in srgb,var(--err,#c4402e) 86%,var(--panel,#fff))}.ds-btn-danger:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-btn-danger:active{transform:scale(.97)}"
+    },
+    {
+      "name": "[원본에 적용…] 단추",
+      "kind": "button",
+      "refersTo": "apply-cta",
+      "description": "결정 칸의 넓은 잉크 단추. 다음 단계가 확인 상자라 빨강이 아니다.",
+      "html": "<button class=\"ds-apply\">원본에 적용…</button>",
+      "css": ".ds-apply{min-width:220px;min-height:38px;padding:6px 10px;border:1px solid var(--fg,#17211e);border-radius:var(--r,8px);background:var(--fg,#17211e);color:var(--panel,#fff);font:600 14px/1.25 var(--ui,'Pretendard Variable',sans-serif);cursor:pointer;transition:filter 120ms cubic-bezier(.2,.7,.2,1),transform 90ms cubic-bezier(.2,.7,.2,1)}.ds-apply:hover{filter:brightness(1.1)}.ds-apply:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-apply:active{transform:scale(.98)}"
+    },
+    {
+      "name": "입력란",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "고정폭 13px 입력. 원본 DB 이름 입력, 상한 숫자 등.",
+      "html": "<input class=\"ds-input\" type=\"text\" placeholder=\"AW_Origin\">",
+      "css": ".ds-input{font:13px 'JetBrains Mono',Consolas,monospace;font-variant-ligatures:none;padding:2px 8px;min-height:26px;background:var(--panel,#fff);color:var(--fg,#17211e);border:1px solid var(--ctl,#84918c);border-radius:var(--r,8px)}.ds-input:hover{border-color:var(--muted,#5f6d69)}.ds-input:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-input::placeholder{color:var(--muted,#5f6d69)}"
+    },
+    {
+      "name": "보기 탭",
+      "kind": "nav",
+      "refersTo": "tab",
+      "description": "원인 트리 · 발동 묶음 · 전파 그래프. 고른 탭은 청록 밑줄 하나로만 말한다.",
+      "html": "<div class=\"ds-tabs\" role=\"tablist\"><button role=\"tab\" aria-selected=\"true\" class=\"ds-tab\">원인 트리</button><button role=\"tab\" aria-selected=\"false\" class=\"ds-tab\">발동 묶음 <span class=\"ds-ct\">12</span></button><button role=\"tab\" aria-selected=\"false\" class=\"ds-tab\">전파 그래프</button></div>",
+      "css": ".ds-tabs{display:flex;gap:2px;border-bottom:1px solid var(--line,#e1e6e2)}.ds-tab{position:relative;min-height:36px;padding:0 12px;border:0;background:transparent;color:var(--muted,#5f6d69);font:500 13px 'Pretendard Variable',sans-serif;cursor:pointer;transition:color 120ms cubic-bezier(.2,.7,.2,1)}.ds-tab::after{content:'';position:absolute;left:6px;right:6px;bottom:-1px;height:2px;border-radius:2px;background:var(--line,#e1e6e2);transform:scaleX(0);transition:transform 150ms cubic-bezier(.2,.7,.2,1)}.ds-tab:hover{color:var(--fg,#17211e)}.ds-tab:hover::after{transform:scaleX(1)}.ds-tab[aria-selected=true]{color:var(--fg,#17211e);font-weight:600}.ds-tab[aria-selected=true]::after{transform:scaleX(1);background:var(--accent,#0e6b5b)}.ds-tab:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:-2px}.ds-ct{margin-left:6px;color:var(--muted,#5f6d69);font:12px 'JetBrains Mono',monospace}"
+    },
+    {
+      "name": "의미 칩",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "알약 모양 상태 칩. 기본·통과·경고·오류.",
+      "html": "<span class=\"ds-chip\">관측됨</span> <span class=\"ds-chip ds-ok\">통과</span> <span class=\"ds-chip ds-warn\">추론</span> <span class=\"ds-chip ds-err\">거부</span>",
+      "css": ".ds-chip{display:inline-flex;align-items:center;gap:4px;padding:0 6px;font:600 12px/1.6 'Pretendard Variable',sans-serif;border-radius:99px;border:1px solid var(--line,#e1e6e2);background:var(--sunk,#eef1ee);color:var(--muted,#5f6d69)}.ds-ok{background:var(--ok-bg,#e3f3ea);color:var(--ok,#1d7a4c);border-color:var(--ok,#1d7a4c)}.ds-warn{background:var(--warn-bg,#fbf1dc);color:var(--warn,#946010);border-color:var(--warn,#946010)}.ds-err{background:var(--err-bg,#fbeae6);color:var(--err-ink,#9c2c1d);border-color:var(--err,#c4402e)}"
+    },
+    {
+      "name": "원인 경로 알약",
+      "kind": "chip",
+      "refersTo": "cause-fk",
+      "description": "문장 → 직접 → FK → 트리거. 원인 색 짝, 추론은 파선 테두리.",
+      "html": "<span class=\"ds-path\"><span class=\"ds-st ds-stmt\">문장</span><i>→</i><span class=\"ds-st ds-direct\">직접</span><i>→</i><span class=\"ds-st ds-fk\">FK</span><i>→</i><span class=\"ds-st ds-trg ds-inf\">트리거 iduSalesOrderDetail · 추론</span><i>→</i><span class=\"ds-st ds-stmt\">이 테이블</span></span>",
+      "css": ".ds-path{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;font:12px 'Pretendard Variable',sans-serif}.ds-path i{font-style:normal;color:var(--tick,#9aa6a1)}.ds-st{padding:1px 8px;border:1px solid transparent;border-radius:99px;background:var(--sunk,#eef1ee);white-space:nowrap}.ds-stmt{background:var(--fg,#17211e);color:var(--panel,#fff);font-weight:600}.ds-direct{color:var(--k-direct,#4f5d58)}.ds-fk{background:var(--bg-fk,#e3ebfb);color:var(--k-fk,#2d62d6)}.ds-trg{background:var(--bg-trg,#fbf1dc);color:var(--warn,#946010)}.ds-inf{border-style:dashed;border-color:currentColor}"
+    },
+    {
+      "name": "확신도 표본",
+      "kind": "custom",
+      "refersTo": "tree-row",
+      "description": "선 모양 문법: 실선 확실 · 파선 추론 · 점선 모호 · 이중선 설명 안 됨.",
+      "html": "<span class=\"ds-conf\"><svg viewBox=\"0 0 26 8\"><line x1=\"0\" y1=\"4\" x2=\"26\" y2=\"4\"/></svg>확실</span><span class=\"ds-conf ds-c-inf\"><svg viewBox=\"0 0 26 8\"><line x1=\"0\" y1=\"4\" x2=\"26\" y2=\"4\"/></svg>추론</span><span class=\"ds-conf ds-c-amb\"><svg viewBox=\"0 0 26 8\"><line x1=\"0\" y1=\"4\" x2=\"26\" y2=\"4\"/></svg>모호</span><span class=\"ds-conf ds-c-unx\"><svg viewBox=\"0 0 26 8\"><line x1=\"0\" y1=\"2.5\" x2=\"26\" y2=\"2.5\"/><line x1=\"0\" y1=\"6\" x2=\"26\" y2=\"6\"/></svg>설명 안 됨</span>",
+      "css": ".ds-conf{display:inline-flex;align-items:center;margin-right:14px;font:13px 'Pretendard Variable',sans-serif;color:var(--fg,#17211e)}.ds-conf svg{width:26px;height:8px;margin-right:6px;overflow:visible}.ds-conf line{stroke:var(--fg,#17211e);stroke-width:2}.ds-c-inf,.ds-c-amb,.ds-c-unx{color:var(--muted,#5f6d69)}.ds-c-inf line{stroke:var(--muted,#5f6d69);stroke-dasharray:4 3}.ds-c-amb line{stroke:var(--muted,#5f6d69);stroke-dasharray:1.5 3;stroke-linecap:round}.ds-c-unx line{stroke:var(--muted,#5f6d69);stroke-width:1.5}"
+    },
+    {
+      "name": "값 확인 진행 알약",
+      "kind": "chip",
+      "refersTo": null,
+      "description": "추론 테이블마다 하나. 확인함 초록, 아직은 황색 파선, 지금 고른 것은 잉크 외곽선.",
+      "html": "<span class=\"ds-pills\"><button class=\"ds-pill ds-yes\">✓ Person</button><button class=\"ds-pill ds-no\">○ TransactionHistory</button><button class=\"ds-pill ds-no\" aria-current=\"true\">○ SalesOrderHeader</button></span>",
+      "css": ".ds-pills{display:flex;flex-wrap:wrap;gap:6px}.ds-pill{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:0 10px;border:1px solid var(--line,#e1e6e2);border-radius:99px;background:var(--panel,#fff);color:var(--fg,#17211e);font:500 12px 'JetBrains Mono',monospace;cursor:pointer}.ds-pill:hover{background:var(--sunk,#eef1ee)}.ds-pill:focus-visible{outline:2px solid var(--accent,#0e6b5b);outline-offset:2px}.ds-yes{color:var(--ok,#1d7a4c)}.ds-no{border-style:dashed;border-color:var(--k-fires,#a86d12);color:var(--warn,#946010)}.ds-pill[aria-current=true]{outline:2px solid var(--fg,#17211e);outline-offset:1px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "원인을 펼쳐 놓은 검토대",
+    "overview": "db-ripple의 화면은 문장 하나가 원본을 건드리기 전에 잠시 멈춰 서서 보는 검토대다. 판 위에는 원인 트리가 가장 넓게 펼쳐지고, 오른쪽 좁은 칸에는 고른 테이블의 경로와 바뀐 값, 그리고 맨 아래에 결정이 놓인다. 바탕은 아주 옅은 회녹색 종이(`bg`), 그 위에 흰 상자(`panel`)가 얇은 선 하나로 나뉘고, 그림자 없이 선과 옅은 면의 차이만으로 층을 만든다. 장식은 없다. 색은 원인과 연산과 판정을 말할 때만 쓴다.\n\n밀도는 운영 도구답게 높다. 본문은 13px, 표 줄은 36px, 숫자는 모두 고정폭(`tnum`)이다. 대신 화면 맨 위 원인 문장만 20px로 크게 써서 \"몇 개 테이블 몇 행, 그중 무엇이 어느 원인으로\"를 한 문장으로 먼저 읽게 한다. 한국어 UI 글(Pretendard)과 SQL·식별자·값(JetBrains Mono)을 글꼴로 갈라, 사람이 읽는 말과 기계가 다루는 이름이 섞이지 않는다.\n\n확신도는 색만으로 말하지 않는다. 같은 선 모양 문법(실선 확실 · 파선 추론 · 점선 모호 · 이중선 설명 안 됨)이 원인 레일, 확신도 열, 범례, 경로 알약, 확인 진행 알약까지 이어진다. 밝은·어두운 테마를 모두 지원하고(`<html data-theme>`, `web/src/lib/theme.ts`), 데스크톱 넓은 화면(1280~1440 이상)만 대상으로 한다. 터치·모바일은 범위 밖이다.",
+    "keyCharacteristics": [
+      "회녹색 중립 바탕 위 흰 상자, 1px 선으로만 나눈 평평한 층",
+      "원인 색 셋(직접 회색 · FK 파랑 · 트리거 황색)과 파괴 빨강, 통과 초록 외에는 색을 쓰지 않는다",
+      "연산은 기호로 먼저 말한다: − 삭제 · ≠ 수정 · + 추가",
+      "확신도는 선 모양으로 구별한다(색은 보조)",
+      "한국어는 Pretendard, SQL·식별자·숫자 값은 JetBrains Mono",
+      "움직임은 상태가 바뀔 때만, 짧게(90~250ms), 움직임 줄이기 설정이면 전부 끈다"
+    ],
+    "rules": [
+      {
+        "name": "The 색은 원인을 말한다 Rule",
+        "body": "파랑은 FK, 황색은 트리거·추론, 회색은 직접, 빨강은 삭제·파괴·설명 안 됨, 초록은 통과에만 쓴다. 다른 강조에 이 색을 빌려 쓰지 않는다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 빨강은 마지막 단추에만 Rule",
+        "body": "[원본에 적용…]은 다음 단계가 확인 상자이므로 잉크(`fg`)로 칠하고, 빨강 채움은 확인 상자 안의 확정 단추 하나에만 둔다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 작은 글자는 진한 쪽 Rule",
+        "body": "의미 색 바탕 위 12~13px 글자는 선 색이 아니라 글자용 토큰(`warn`, `err-ink`, `add-fg`, `del-fg`)을 쓴다.",
+        "section": "colors"
+      },
+      {
+        "name": "The 이름은 고정폭 Rule",
+        "body": "테이블·열·트리거 이름과 SQL, 값은 JetBrains Mono로, 그것을 설명하는 한국어는 Pretendard로 쓴다. 한 문장 안에서도 식별자만 고정폭으로 바꾼다(원인 문장의 `.nmx`, 0.86em).",
+        "section": "typography"
+      },
+      {
+        "name": "The 큰 글자는 하나 Rule",
+        "body": "화면에서 20px 이상은 원인 문장과 적용 영향 문장의 굵은 숫자뿐이다. 큰 숫자 타일을 따로 만들지 않고 문장 속 굵은 숫자로 말한다.",
+        "section": "typography"
+      },
+      {
+        "name": "The 뜨는 것만 그림자 Rule",
+        "body": "화면에 붙어 있는 면은 그림자를 갖지 않는다. 다른 내용을 덮는 팝오버와 모달만 그림자로 떠 있음을 알린다.",
+        "section": "elevation"
+      },
+      {
+        "name": "The 선 모양이 확신도다 Rule",
+        "body": "실선 = 확실, 파선 = 추론, 점선 = 모호, 이중선 = 설명 안 됨, 긴·짧은 혼합 파선 = 확실·추론 섞임. 이 문법은 레일, 확신도 열, 범례, 알약 테두리(추론·미확인은 `border-style: dashed`), 원인 비율 막대(추론은 줄무늬)에 똑같이 적용한다.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** 새 색을 만들기 전에 `main.css`의 의미 토큰(`k-fk`, `k-fires`, `k-direct`, `err`, `ok`, 연산 색)을 쓴다. 밝은·어두운 값을 둘 다 정의한다.",
+      "**Do** 확신도를 나타내는 모든 곳에 선 모양 문법(실선·파선·점선·이중선)을 함께 쓴다.",
+      "**Do** 연산은 기호 − ≠ +를 숫자 앞에 붙이고, 수정 숫자는 중립 잉크(`fg`)로 쓴다.",
+      "**Do** 의미 색 바탕 위 작은 글자는 `err-ink`·`warn`·`add-fg`·`del-fg` 같은 글자용 토큰으로 쓴다.",
+      "**Do** 움직임은 상태 전환에만 `--m-in`(150ms)·`--m-out`(120ms)·`--m-press`(90ms)와 `--ease`로 걸고, `prefers-reduced-motion: no-preference` 안에 둔다.",
+      "**Do** 상자는 12px(`--r-lg`), 단추·입력은 8px(`--r`), 꼬리표·알약은 99px로 맞춘다.",
+      "**Do** 테이블·열·SQL·값은 JetBrains Mono, 설명은 Pretendard로 쓴다."
+    ],
+    "donts": [
+      "**Don't** 빨강을 삭제·원본 확정·설명 안 됨·오류 밖에서 쓰지 않는다. [원본에 적용…] 자체도 빨강으로 칠하지 않는다.",
+      "**Don't** 황색을 수정 연산이나 일반 강조에 쓰지 않는다. 황색은 트리거·추론 몫이다.",
+      "**Don't** 화면에 붙어 있는 상자·카드·표에 그림자를 주지 않는다.",
+      "**Don't** 줄그림 문자(├ └)로 트리를 그리지 않는다. 원인 레일은 선으로 그린다.",
+      "**Don't** 큰 숫자 타일이나 장식용 강조 면을 만들지 않는다. 숫자는 문장과 표 안에서 굵게 말한다.",
+      "**Don't** 옛 이름 별칭 토큰(`--bg-elev`, `--border`, `--radius`, `--fg-muted`, `--info`, `--cm-*` 등)을 새 코드에 쓰지 않는다. 옮기는 중인 별칭일 뿐 시스템이 아니다.",
+      "**Don't** 외부 글꼴 CDN을 넣지 않는다. 글꼴은 npm으로 묶는다(CSP `font-src 'self'`)."
+    ]
+  }
+}

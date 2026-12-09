@@ -51,6 +51,9 @@
   --warn-bg: #fbf1dc;
   --err: #c4402e;
   --err-bg: #fbeae6;
+  /* 빨강 바탕(--err-bg) 위 글자와 빨강 단추 글자: 대비 4.5:1 이상(2026-12-09 진단) */
+  --err-ink: #9c2c1d;
+  --danger-fg: #fff;
   --del-bg: #f9dcd6;
   --del-fg: #9c2c1d;
   --add-bg: #d9f0e2;
@@ -137,6 +140,8 @@
   --warn-bg: #332a14;
   --err: #ef7b69;
   --err-bg: #33201c;
+  --err-ink: #ffa596;
+  --danger-fg: #1a0d0a;
   --del-bg: #45211b;
   --del-fg: #ffa596;
   --add-bg: #143823;
@@ -202,6 +207,10 @@ body {
   font: var(--fs) / 1.5 var(--ui);
   font-feature-settings: 'tnum';
   caret-color: var(--accent);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 body.dragging {
   user-select: none;
@@ -368,7 +377,7 @@ a {
 }
 .btn-danger {
   --b: var(--err);
-  --bf: #fff;
+  --bf: var(--danger-fg);
 }
 .btn-ink {
   --b: var(--fg);
@@ -442,7 +451,7 @@ select:hover {
 }
 .chip-err {
   background: var(--err-bg);
-  color: var(--err);
+  color: var(--err-ink);
   border-color: var(--err);
 }
 .chip-info {
@@ -664,9 +673,6 @@ dl.kv dd {
 }
 .ag-cell.op-update {
   color: var(--warn);
-}
-.ag-row.row-linked {
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="ko" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>db-ripple r4 시안 A · 검토대</title>
+<style>
+/* r4 공통: 토큰은 web/src/styles/main.css(2026-11-23 리디자인) 값을 그대로 쓰고, 진단에서 대비가 모자랐던 조합만 고친다. */
+@font-face{font-family:"Pretendard Variable";src:url(fonts/PretendardVariable.woff2) format("woff2");font-weight:45 920;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{
+  color-scheme:light;
+  --ui:"Pretendard Variable",Pretendard,"Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,"D2Coding",monospace;
+  --r:8px;--r-lg:12px;--ease:cubic-bezier(.2,.7,.2,1);
+  --bg:#f5f6f4;--panel:#fff;--sunk:#eef1ee;--fg:#17211e;--muted:#5f6d69;--line:#e1e6e2;--ctl:#77847f;--tick:#9aa6a1;
+  --accent:#0e6b5b;--accent-fg:#fff;
+  --ok:#1d7a4c;--ok-bg:#e3f3ea;--warn:#946010;--warn-bg:#fbf1dc;--err:#c4402e;--err-ink:#9c2c1d;--err-bg:#fbeae6;
+  --danger:#c4402e;--danger-fg:#fff;
+  --del:#b3321f;--del-bg:#f9dcd6;--add:#17643e;--add-bg:#d9f0e2;--upd:#17211e;--upd-bg:#eef1ee;
+  --hatch:#e3e8e4;
+  /* 원인 색: 직접 = 중립(빨강은 삭제·파괴 전용으로 돌려준다), FK = 파랑, 트리거 = 황색 */
+  --c-direct:#4f5d58;--c-fk:#2d62d6;--c-trg:#a86d12;--c-trg-text:#946010;
+  --bg-fk:#e3ebfb;--bg-trg:#fbf1dc;
+  --code-kw:#0e6b5b;--code-num:#946010;
+  --sel:#e4f1ed;--sel-line:#0e6b5b;
+  --shadow:0 1px 2px rgba(23,33,30,.06),0 8px 24px rgba(23,33,30,.08);
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#111715;--panel:#18201d;--sunk:#202a26;--fg:#e7eeeb;--muted:#97a5a0;--line:#2a3430;--ctl:#6b7974;--tick:#46524d;
+  --accent:#4fc3ab;--accent-fg:#0b1a16;
+  --ok:#58c88c;--ok-bg:#13301f;--warn:#e8b254;--warn-bg:#332a14;--err:#ef7b69;--err-ink:#ffa596;--err-bg:#33201c;
+  --danger:#ef7b69;--danger-fg:#1a0d0a;
+  --del:#ff9583;--del-bg:#45211b;--add:#86e0ad;--add-bg:#143823;--upd:#e7eeeb;--upd-bg:#202a26;
+  --hatch:#222c28;
+  --c-direct:#9aa8a3;--c-fk:#7ba2ff;--c-trg:#e8b254;--c-trg-text:#e8b254;
+  --bg-fk:#1a2a4a;--bg-trg:#332a14;
+  --code-kw:#6fd6bf;--code-num:#e8b254;
+  --sel:#1d3a33;--sel-line:#4fc3ab;
+  --shadow:0 1px 2px rgba(0,0,0,.3),0 10px 30px rgba(0,0,0,.35);
+}
+*,*::before,*::after{box-sizing:border-box}
+*{scrollbar-width:thin;scrollbar-color:var(--tick) transparent}
+::selection{background:var(--sel);color:var(--fg)}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 var(--ui);font-feature-settings:"tnum";caret-color:var(--accent);-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+button,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+.mono{font-family:var(--mono);font-size:.93em}
+.muted{color:var(--muted)}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+svg.i{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- 메뉴 줄 ---- */
+.top{height:48px;display:flex;align-items:center;gap:18px;padding:0 16px;background:var(--panel);border-bottom:1px solid var(--line);white-space:nowrap}
+.logo{display:flex;align-items:center;gap:8px;font:650 15px var(--ui);letter-spacing:-.01em}
+.logo svg{width:20px;height:20px;stroke:var(--accent);fill:none;stroke-width:1.6}
+.dbs{font:13px var(--mono);color:var(--muted)}
+.dbs b{color:var(--fg);font-weight:600}
+.state{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);flex:none}
+.state b{color:var(--fg);font-weight:600}
+.top .sp{flex:1}
+.lnk{background:none;border:0;padding:6px 8px;border-radius:6px;color:var(--muted);font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.lnk:hover{color:var(--fg);background:var(--sunk)}
+
+/* ---- 단추 ---- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:34px;padding:0 14px;border-radius:var(--r);border:1px solid var(--ctl);background:var(--panel);color:var(--fg);font-weight:600;font-size:13.5px;cursor:pointer;white-space:nowrap;transition:background-color 150ms var(--ease),border-color 150ms var(--ease),transform 90ms var(--ease)}
+.btn:hover{border-color:var(--fg)}
+.btn:active{transform:translateY(1px)}
+.btn.ink{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.btn.ink:hover{background:color-mix(in srgb,var(--fg) 86%,var(--accent))}
+.btn.danger{background:var(--danger);color:var(--danger-fg);border-color:var(--danger)}
+.btn.danger[aria-disabled="true"]{background:var(--sunk);color:var(--muted);border-color:var(--line);cursor:not-allowed}
+.btn.quiet{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.quiet:hover{color:var(--fg);background:var(--sunk)}
+.btn.sm{height:28px;padding:0 10px;font-size:12.5px}
+kbd{font:600 12px var(--mono);padding:1px 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;color:var(--muted);background:var(--panel)}
+.btn.ink kbd{background:transparent;color:inherit;border-color:color-mix(in srgb,var(--bg) 40%,transparent);opacity:.85}
+
+/* ---- SQL 한 줄(실행 뒤 접힘) ---- */
+.sqlbar{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.sqlbar .code{flex:1;min-width:0;font:13.5px/1.5 var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kw{color:var(--code-kw);font-weight:600}.num{color:var(--code-num)}
+.pv{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--muted)}
+.pv .dot{width:7px;height:7px}
+
+/* ---- 원인 요약 문장 ---- */
+.lede{display:flex;flex-direction:column;gap:10px}
+.lede h1{font-size:20px;line-height:1.45;font-weight:600;letter-spacing:-.012em;text-wrap:balance;max-width:44em}
+.lede h1 .n{font-weight:750}
+.lede h1 .nm{font:600 .86em var(--mono)}
+.mix{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:13px;color:var(--muted)}
+.mix .seg{display:inline-flex;align-items:center;gap:7px}
+.mix .sw{width:18px;height:0;border-top:2px solid var(--c);flex:none}
+.mix .sw.inf{border-top-style:dashed}
+.mix b{color:var(--fg);font-weight:650}
+.mix .sum{color:var(--fg)}
+.stack{display:flex;height:6px;border-radius:3px;overflow:hidden;background:var(--sunk);width:220px;gap:2px}
+.stack i{display:block;height:100%;background:var(--c)}
+
+/* ---- 보기 전환 ---- */
+.views{display:flex;gap:2px;border-bottom:1px solid var(--line)}
+.views button{background:none;border:0;border-bottom:2px solid transparent;padding:8px 12px;margin-bottom:-1px;font-size:13.5px;color:var(--muted);cursor:pointer;display:inline-flex;gap:6px;align-items:center}
+.views button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--fg);font-weight:600}
+.views button .ct{font:12px var(--mono);color:var(--muted)}
+
+/* ---- 원인 트리(treegrid) + 원인 레일 ---- */
+table.tree{width:100%;border-collapse:collapse;table-layout:fixed}
+.tree th,.tree td{padding:0 10px;height:38px;text-align:left;font-weight:400;border-bottom:1px solid var(--line);vertical-align:middle}
+.tree thead th{height:32px;white-space:nowrap;font-size:12px;font-weight:600;color:var(--muted);position:sticky;top:0;background:var(--panel);z-index:1}
+.tree .n{text-align:right;font:600 14px var(--mono);width:58px}
+.tree .n.z{color:var(--muted);font-weight:400}
+.tree .n.del{color:var(--del)}.tree .n.ins{color:var(--add)}.tree .n.upd{color:var(--upd)}
+.tree .total td,.tree .total th{height:40px;background:var(--sunk);font-weight:650}
+.tree .total .n{font-size:15px}
+.tree tr.row{cursor:pointer;transition:background-color 120ms var(--ease)}
+.tree tr.row:hover{background:color-mix(in srgb,var(--sunk) 70%,transparent)}
+.tree tr.row[aria-selected="true"]{background:var(--sel)}
+.tree tr.row[aria-selected="true"] .tn .nm{font-weight:650}
+.tree tr.trg td,.tree tr.stmt td{height:32px;font-size:12.5px;color:var(--muted)}
+.tn{display:flex;align-items:center;gap:8px;min-width:0;height:100%}
+.rail{position:relative;flex:none;height:100%;align-self:stretch}
+.rail i{position:absolute;top:0;bottom:0;width:0;border-left:1.5px solid var(--c)}
+.rail i.half{bottom:50%}
+.rail i.el{bottom:50%;width:9px;border-bottom:1.5px solid var(--c);border-bottom-left-radius:5px}
+.rail i.dash{border-left-style:dashed}
+.rail i.el.dash{border-bottom-style:dashed}
+.why{font-size:12px;font-weight:600;padding:1px 7px;border-radius:999px;flex:none}
+.why.direct{background:var(--sunk);color:var(--c-direct)}
+.why.fk{background:var(--bg-fk);color:var(--c-fk)}
+.why.trg{background:var(--bg-trg);color:var(--c-trg-text)}
+.nm{font:500 13.5px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.nm .sc{color:var(--muted);font-weight:400}
+.tag{font-size:12px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);flex:none;background:var(--panel)}
+.tag.dash{border-style:dashed}
+button.tag{cursor:pointer;min-height:24px}
+.tag .ms{display:none}
+button.tag:hover{border-color:var(--fg);color:var(--fg)}
+.bolt{width:13px;height:13px;flex:none;fill:var(--c-trg)}
+.trg .nmt{font:12.5px var(--mono);color:var(--fg)}
+.trg .noobs .nmt,.trg.noobs .nmt{color:var(--muted);font-style:italic}
+.bar{height:6px;border-radius:3px;background:var(--sunk);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--c);border-radius:3px}
+.cf{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);white-space:nowrap}
+.cf svg{width:24px;height:6px;flex:none}
+.cf line{stroke:var(--muted);stroke-width:2}
+.cf.certain{color:var(--fg)}
+.cf.certain line{stroke:var(--fg)}
+.cf.inferred line{stroke:var(--c-trg);stroke-dasharray:5 3}
+.cf.inferred{color:var(--c-trg-text)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:12.5px;color:var(--muted);padding:10px 2px 0}
+.legend .cf{font-size:12.5px}
+.legend .cf.amb line{stroke:var(--muted);stroke-dasharray:1.5 3;stroke-linecap:round}
+.legend .cf.unx svg line{stroke:var(--muted)}
+
+/* ---- 경로와 값 ---- */
+.path{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;font-size:12.5px}
+.path .st{padding:2px 8px;border-radius:999px;background:var(--sunk);white-space:nowrap}
+.path .st.trg{background:var(--bg-trg);color:var(--c-trg-text)}
+.path .st.fk{background:var(--bg-fk);color:var(--c-fk)}
+.path .st.me{background:var(--fg);color:var(--bg);font-weight:600}
+.path .ar{width:12px;height:12px;stroke:var(--tick);fill:none;stroke-width:2}
+.path .x{font:600 12px var(--mono);color:var(--muted);margin-left:2px}
+.vh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.vh h2{font:650 15px var(--mono)}
+.op{font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px}
+.op.upd{background:var(--upd-bg);color:var(--upd);border:1px solid var(--ctl)}
+.op.ins{background:var(--add-bg);color:var(--add)}
+.op.del{background:var(--del-bg);color:var(--del)}
+.key{font:12.5px var(--mono);color:var(--muted)}
+table.vals{width:100%;border-collapse:collapse;table-layout:fixed;font-size:13px}
+.vals th,.vals td{padding:7px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top;overflow-wrap:anywhere}
+.vals thead th{font-size:12px;font-weight:600;color:var(--muted);background:var(--sunk);border-bottom:0}
+.vals thead th:first-child{border-radius:6px 0 0 6px}.vals thead th:last-child{border-radius:0 6px 6px 0}
+.vals thead th span{font-weight:400}
+.vals td.col{font:500 12.5px var(--mono);color:var(--fg)}
+.vals td.v{font:13px var(--mono)}
+.vals tr.ch td.v.after{background:color-mix(in srgb,var(--c-trg) 12%,transparent);font-weight:600}
+.vals tr.ch td.v.before{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 60%,transparent)}
+.vals td.none{background:repeating-linear-gradient(135deg,var(--hatch) 0 6px,transparent 6px 12px);color:var(--muted);font-family:var(--ui);font-size:12px}
+.vals .lbl{font:600 12px var(--ui);color:var(--muted);margin-left:6px;padding:0 6px;border:1px solid var(--line);border-radius:999px;white-space:nowrap}
+.more{display:flex;justify-content:space-between;align-items:center;padding:8px 2px;font-size:12.5px;color:var(--muted)}
+
+.paths{display:flex;flex-direction:column;gap:6px}
+.rv{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.rv.yes{color:var(--ok)}.rv.no{color:var(--c-trg-text)}
+.zero{font-size:12.5px;color:var(--muted);padding-top:4px}
+.fexp{font-size:13px;line-height:1.6;max-width:62ch;padding:14px 0 12px}
+.fexp b{font-weight:650}
+.ftab td{vertical-align:middle}
+.gnote{padding:16px 0;font-size:13px;line-height:1.6;max-width:62ch;color:var(--muted)}
+.gnote b{color:var(--fg)}
+
+/* ---- 결정 ---- */
+.decide{display:flex;flex-direction:column;gap:12px}
+.decide .what{font-size:15px;font-weight:600;line-height:1.45}
+.decide .what .n{font-size:22px;font-weight:750;letter-spacing:-.02em}
+.conds{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.conds .ok{color:var(--ok);display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.conds .ok svg{stroke:var(--ok)}
+.acts{display:flex;gap:8px;align-items:center}
+.acts .btn.ink{flex:1}
+
+/* ---- 확인 상자 ---- */
+dialog.confirm{width:560px;max-width:calc(100vw - 32px);padding:0;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--panel);color:var(--fg);box-shadow:var(--shadow)}
+dialog.confirm::backdrop{background:rgba(10,16,14,.42)}
+.cfin{padding:22px 24px 20px;display:flex;flex-direction:column;gap:14px}
+.cfin .ttl{display:flex;align-items:center;gap:10px}
+.cfin .ttl svg{width:20px;height:20px;stroke:var(--err-ink);fill:none;stroke-width:1.8}
+.cfin h2{font-size:17px;font-weight:700}
+.cfin .first{font-size:16px;font-weight:700;color:var(--err-ink)}
+.cfin .where{font-size:13px;color:var(--muted)}
+.cfin .where b{color:var(--fg);font-family:var(--mono);font-weight:600}
+.cfin pre{margin:0;padding:10px 12px;border-radius:var(--r);background:var(--sunk);font:12.5px/1.5 var(--mono);white-space:pre-wrap}
+.cfin .tbls{display:grid;grid-template-columns:1fr auto;gap:4px 16px;font-size:13px}
+.cfin .tbls .mono{font-size:12.5px}
+.check{border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.check .h{font-weight:650}
+.check li{display:flex;align-items:center;gap:8px}
+.check ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.check .yes{color:var(--ok)}.check .no{color:var(--c-trg-text);font-weight:600}
+.check .yes svg{stroke:var(--ok)}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:13px}
+.fld input{height:36px;border:1px solid var(--ctl);border-radius:var(--r);padding:0 10px;background:var(--panel);font-family:var(--mono)}
+.fld input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fld .fb{font-size:12.5px;color:var(--muted)}
+.fld .fb.bad{color:var(--err-ink)}
+.cfin .acts{justify-content:flex-end}
+
+/* ---- 목업 띠(목업 전용, 제품 화면이 아님) ---- */
+:root{--rib:30px}
+.ribbon{height:var(--rib);display:flex;align-items:center;gap:6px;padding:0 12px;background:#0b1210;color:#cfd9d5;font-size:12px;white-space:nowrap}
+.ribbon b{color:#fff;font-weight:600;margin-right:8px}
+.ribbon a{color:#9fe0cf}
+.ribbon button{background:transparent;border:0;color:inherit;padding:3px 10px;border-radius:999px;cursor:pointer}
+.ribbon button[aria-pressed="true"]{background:#e7eeeb;color:#0b1210;font-weight:600}
+.ribbon .sp{flex:1}
+.ribbon .sep{width:1px;height:14px;background:#33403b;margin:0 4px}
+
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* 시안 A · 검토대: 왼쪽 원인 트리(전체 높이) + 오른쪽 검토 칸(값 → 결정). 추론 줄은 "값 봄"을 표시해 가며 읽는다. */
+.a-main{display:grid;grid-template-columns:minmax(0,1fr) 480px;height:calc(100vh - var(--rib) - 48px - 55px)}
+.tp{display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+.tp .head{padding:20px 24px 16px}
+.tp .views{padding:0 16px}
+.tp .body{flex:1;min-height:0;overflow:auto;padding:0 16px 16px}
+.rp{display:flex;flex-direction:column;min-height:0;border-left:1px solid var(--line);background:var(--bg)}
+.rbody{flex:1;min-height:0;overflow:auto;padding:20px 20px 14px;display:flex;flex-direction:column;gap:12px}
+.mark{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);font-size:13px}
+.mark input{width:16px;height:16px;accent-color:var(--ok);margin:0}
+.mark label{font-weight:600;cursor:pointer}
+.mark .muted{margin-left:auto;font-size:12.5px}
+.rp .decide{border-top:1px solid var(--line);background:var(--panel);padding:16px 20px 18px;gap:12px}
+.prog{display:flex;flex-direction:column;gap:8px;font-size:13px}
+.prog .h{font-weight:600}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font:500 12.5px var(--mono);cursor:pointer}
+.pill.yes{color:var(--ok)}.pill.yes svg{stroke:var(--ok)}
+.pill.no{color:var(--c-trg-text);border-color:color-mix(in srgb,var(--c-trg) 55%,var(--line));border-style:dashed}
+.pill[aria-current="true"]{outline:2px solid var(--fg);outline-offset:1px}
+@media (max-width:1360px){.a-main{grid-template-columns:minmax(0,1fr) 420px}.tp col.cb{width:56px!important}.tp col.cr{width:80px!important}}
+
+</style>
+</head>
+<body>
+<div class="ribbon" id="dock" aria-label="목업 상태 전환(제품 화면 아님)"></div>
+<div id="app"></div>
+<script>
+// r4 공통: 실측 시험 데이터(web/src/dev/fixtures.ts dm1·dm2)와 렌더 도우미. 시안마다 render()만 다르다.
+const IC = {
+  logo: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.6"/><circle cx="12" cy="12" r="6.4" opacity=".7"/><circle cx="12" cy="12" r="10.2" opacity=".4"/></svg>',
+  bolt: '<svg class="bolt" viewBox="0 0 12 14" aria-hidden="true"><path d="M7 1L2 8h3.5L4.5 13 10 6H6.5z"/></svg>',
+  arrow: '<svg class="ar" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 6h6M6.5 3.5 9 6 6.5 8.5"/></svg>',
+  check: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5"/></svg>',
+  ring: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5"/></svg>',
+  chev: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>',
+  down: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg>',
+  warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z"/><path d="M12 10v5M12 17.5v.5"/></svg>',
+  help: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M6.3 6.3a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1M8 11.3v.2"/></svg>',
+  gear: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.2"/><path d="M8 1.8v1.6M8 12.6v1.6M1.8 8h1.6M12.6 8h1.6M3.6 3.6l1.1 1.1M11.3 11.3l1.1 1.1M3.6 12.4l1.1-1.1M11.3 4.7l1.1-1.1"/></svg>',
+  moon: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M12.5 10A5 5 0 0 1 6 3.5 5 5 0 1 0 12.5 10z"/></svg>',
+  refresh: '<svg class="i" viewBox="0 0 16 16" aria-hidden="true"><path d="M13 8a5 5 0 1 1-1.5-3.6M13 2.5v3h-3"/></svg>',
+}
+
+const COND = ['미리보기 정상', '샌드박스 준비됨', '환경 지문 일치', '잠금 없음', '원본 연결됨', '30분 안', 'SQL 그대로']
+
+const DATA = {
+  dm2: {
+    label: 'DM2 · 트리거 사슬',
+    sql: 'UPDATE Sales.SalesOrderDetail SET OrderQty = OrderQty + 1 WHERE SalesOrderDetailID = 52;',
+    sqlHtml: '<span class="kw">UPDATE</span> Sales.SalesOrderDetail <span class="kw">SET</span> OrderQty = OrderQty + <span class="num">1</span> <span class="kw">WHERE</span> SalesOrderDetailID = <span class="num">52</span>;',
+    sqlLines: ['<span class="kw">UPDATE</span> Sales.SalesOrderDetail', '   <span class="kw">SET</span> OrderQty = OrderQty + <span class="num">1</span>', ' <span class="kw">WHERE</span> SalesOrderDetailID = <span class="num">52</span>;'],
+    verb: 'UPDATE', ms: '1.2초',
+    total: { rows: 4, tables: 4, del: 0, upd: 3, ins: 1 },
+    lede: '이 UPDATE는 <span class="n">4개 테이블</span>에서 <span class="n">4행</span>을 바꿉니다. 문장이 직접 바꾸는 건 <span class="n">1행</span>이고, 나머지 <span class="n">3행</span>은 트리거 <span class="nm">Sales.iduSalesOrderDetail</span>이 바꾼 것으로 추론했습니다.',
+    mix: [
+      { c: 'direct', label: '직접', rows: 1, conf: 'certain' },
+      { c: 'trg', label: '트리거', rows: 3, conf: 'inferred' },
+    ],
+    impact: '바뀝니다', btn: '원본에 4행 변경 적용',
+    zero: '트리거가 행을 바꾸지 않고 끝난 발동 6번은 트리 안 트리거 줄에 적었습니다.',
+    firings: { all: 12, writing: 6, zero: 6, rows: [
+      [1, 'Sales.SalesOrderDetail', 'upd', 1, 'direct', '직접', 'certain'],
+      [2, 'Production.TransactionHistory', 'ins', 1, 'trg', 'Sales.iduSalesOrderDetail', 'inferred'],
+      [3, 'Person.Person', 'upd', 1, 'trg', 'Sales.iduSalesOrderDetail', 'inferred'],
+      [4, 'Sales.SalesOrderHeader', 'upd', 1, 'trg', 'Sales.iduSalesOrderDetail', 'inferred'],
+      [5, 'Sales.SalesOrderHeader', 'upd', 1, 'trg', 'Sales.uSalesOrderHeader', 'inferred'],
+      [6, 'Person.Person', 'upd', 1, 'trg', 'Sales.iduSalesOrderDetail', 'inferred'],
+    ] },
+    tree: [
+      { t: 'stmt', text: 'UPDATE Sales.SalesOrderDetail' },
+      { t: 'tbl', id: 'sod', lvl: 1, c: 'direct', why: '직접', conf: 'certain', name: 'Sales.SalesOrderDetail', d: 0, u: 1, i: 0, sum: 'OrderQty 1 → 2 · LineTotal' },
+      { t: 'trg', lvl: 2, name: 'Sales.iduSalesOrderDetail', obs: true },
+      { t: 'tbl', id: 'per', lvl: 3, c: 'trg', why: '트리거', conf: 'inferred', name: 'Person.Person', d: 0, u: 1, i: 0, multi: '발동 2번 · 경로 1', multiShort: '발동 ×2', sum: 'Demographics(TotalPurchaseYTD)' },
+      { t: 'trg', lvl: 4, name: 'Person.iuPerson', obs: false, note: '변경 없음 · 0행 쓰기 4건' },
+      { t: 'tbl', id: 'th', lvl: 3, c: 'trg', why: '트리거', conf: 'inferred', name: 'Production.TransactionHistory', d: 0, u: 0, i: 1, sum: '새 행 TransactionID 213443' },
+      { t: 'tbl', id: 'soh', lvl: 3, c: 'trg', why: '트리거', conf: 'inferred', name: 'Sales.SalesOrderHeader', d: 0, u: 1, i: 0, multi: '같은 행 2번 · 경로 2', multiShort: '경로 2', sum: 'SubTotal 419.46 → 838.92 외 2' },
+      { t: 'trg', lvl: 4, name: 'Sales.uSalesOrderHeader', obs: true, note: '같은 행을 다시 1행 수정 · 0행 쓰기 2건' },
+    ],
+    vals: {
+      sod: { op: 'upd', opText: '수정 1행', rows: [{ key: 'SalesOrderID=43663 · SalesOrderDetailID=52', cols: [['OrderQty', '1', '2'], ['LineTotal', '419.458900', '838.917800', '파생']] }], same: 9,
+        paths: [[['문장'], ['직접 · 확실'], ['이 테이블', 'me']]] },
+      per: { op: 'upd', opText: '수정 1행', rows: [{ key: 'BusinessEntityID=483', cols: [['Demographics', 'TotalPurchaseYTD −4416.2024', 'TotalPurchaseYTD −3996.7435', 'xml']] }], same: 12,
+        paths: [[['문장'], ['직접 SalesOrderDetail'], ['트리거 iduSalesOrderDetail · 추론', 'trg'], ['이 테이블', 'me']]], times: [2] },
+      th: { op: 'ins', opText: '추가 1행', rows: [{ key: 'TransactionID=213443(예상값)', cols: [['TransactionID', null, '213443', '예상값'], ['ProductID', null, '760'], ['ReferenceOrderID', null, '43663'], ['ReferenceOrderLineID', null, '52'], ['TransactionDate', null, '2026-11-12 14:28:38.997', '예상값'], ['TransactionType', null, 'S'], ['Quantity', null, '2'], ['ActualCost', null, '419.4589'], ['ModifiedDate', null, '2026-11-12 14:28:38.997', '예상값']] }], same: 0,
+        paths: [[['문장'], ['직접 SalesOrderDetail'], ['트리거 iduSalesOrderDetail · 추론', 'trg'], ['이 테이블', 'me']]] },
+      soh: { op: 'upd', opText: '수정 1행', rows: [{ key: 'SalesOrderID=43663', cols: [['RevisionNumber', '10', '11'], ['SubTotal', '419.4589', '838.9178'], ['TotalDue', '472.3108', '891.7697', '파생']] }], same: 23,
+        paths: [[['문장'], ['직접 SalesOrderDetail'], ['트리거 iduSalesOrderDetail · 추론', 'trg'], ['이 테이블', 'me']], [['…'], ['이 테이블'], ['트리거 uSalesOrderHeader · 추론', 'trg'], ['같은 행 다시', 'me']]] },
+    },
+    reviewedDefault: ['per', 'th'], selDefault: 'soh',
+  },
+  dm1: {
+    label: 'DM1 · FK 연쇄 삭제',
+    sql: 'DELETE FROM Sales.SalesOrderHeader WHERE SalesOrderID = 43697;',
+    sqlHtml: '<span class="kw">DELETE FROM</span> Sales.SalesOrderHeader <span class="kw">WHERE</span> SalesOrderID = <span class="num">43697</span>;',
+    sqlLines: ['<span class="kw">DELETE FROM</span> Sales.SalesOrderHeader', ' <span class="kw">WHERE</span> SalesOrderID = <span class="num">43697</span>;'],
+    verb: 'DELETE', ms: '1.6초',
+    total: { rows: 4, tables: 3, del: 4, upd: 0, ins: 0 },
+    lede: '이 DELETE는 <span class="n">3개 테이블</span>에서 <span class="n">4행</span>을 지웁니다. 문장이 직접 지우는 건 <span class="n">1행</span>이고, 나머지 <span class="n">3행</span>은 FK 연쇄(ON DELETE CASCADE)가 지웁니다. 모두 확실합니다.',
+    mix: [
+      { c: 'direct', label: '직접', rows: 1, conf: 'certain' },
+      { c: 'fk', label: 'FK 연쇄', rows: 3, conf: 'certain' },
+    ],
+    impact: '삭제됩니다', btn: '원본에서 4행 삭제',
+    zero: '트리거 iduSalesOrderDetail은 발동했지만 행을 바꾸지 않았습니다(0행 쓰기 2건).',
+    firings: { all: 5, writing: 3, zero: 2, rows: [
+      [1, 'Sales.SalesOrderHeaderSalesReason', 'del', 2, 'fk', 'FK 연쇄', 'certain'],
+      [4, 'Sales.SalesOrderDetail', 'del', 1, 'fk', 'FK 연쇄', 'certain'],
+      [5, 'Sales.SalesOrderHeader', 'del', 1, 'direct', '직접', 'certain'],
+    ] },
+    tree: [
+      { t: 'stmt', text: 'DELETE Sales.SalesOrderHeader' },
+      { t: 'tbl', id: 'soh', lvl: 1, c: 'direct', why: '직접', conf: 'certain', name: 'Sales.SalesOrderHeader', d: 1, u: 0, i: 0, sum: '주문 43697' },
+      { t: 'tbl', id: 'sod', lvl: 2, c: 'fk', why: 'FK 연쇄', conf: 'certain', name: 'Sales.SalesOrderDetail', d: 1, u: 0, i: 0, sum: '상세 353' },
+      { t: 'trg', lvl: 3, name: 'Sales.iduSalesOrderDetail', obs: true, note: '변경 없음 · 0행 쓰기 2건' },
+      { t: 'tbl', id: 'sohsr', lvl: 2, c: 'fk', why: 'FK 연쇄', conf: 'certain', name: 'Sales.SalesOrderHeaderSalesReason', d: 2, u: 0, i: 0, sum: '사유 5 · 9' },
+    ],
+    vals: {
+      soh: { op: 'del', opText: '삭제 1행', rows: [{ key: 'SalesOrderID=43697', cols: [['SalesOrderID', '43697', null], ['CustomerID', '21768', null], ['Status', '5', null]] }], same: 0, rest: '그 밖의 열 23개도 함께 지워집니다',
+        paths: [[['문장'], ['직접 · 확실'], ['이 테이블', 'me']]] },
+      sod: { op: 'del', opText: '삭제 1행', rows: [{ key: 'SalesOrderID=43697 · SalesOrderDetailID=353', cols: [['SalesOrderID', '43697', null], ['SalesOrderDetailID', '353', null]] }], same: 0,
+        paths: [[['문장'], ['직접 SalesOrderHeader'], ['FK_SalesOrderDetail_SalesOrderHeader_SalesOrderID · 확실', 'fk'], ['이 테이블', 'me']]] },
+      sohsr: { op: 'del', opText: '삭제 2행', rows: [{ key: 'SalesOrderID=43697 · SalesReasonID=5', cols: [['SalesReasonID', '5', null]] }, { key: 'SalesOrderID=43697 · SalesReasonID=9', cols: [['SalesReasonID', '9', null]] }], same: 0,
+        paths: [[['문장'], ['직접 SalesOrderHeader'], ['FK_SalesOrderHeaderSalesReason_SalesOrderHeader_SalesOrderID · 확실', 'fk'], ['이 테이블', 'me']]] },
+    },
+    reviewedDefault: [], selDefault: 'sod',
+  },
+}
+
+const S = { state: 'dm2', theme: 'light', sel: null, open: new Set(), view: 'tree', reviewed: new Set() }
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+const D = () => DATA[S.state === 'confirm' ? 'dm2' : S.state]
+
+function nmHtml(full) {
+  const i = full.indexOf('.')
+  return i < 0 ? esc(full) : `<span class="sc">${esc(full.slice(0, i + 1))}</span>${esc(full.slice(i + 1))}`
+}
+
+const C_VAR = { direct: 'var(--c-direct)', fk: 'var(--c-fk)', trg: 'var(--c-trg)' }
+function lineOf(r) {
+  if (r.t === 'trg') return { c: C_VAR.trg, dash: r.obs === false }
+  return { c: C_VAR[r.c], dash: r.conf !== 'certain' }
+}
+
+/** 원인 레일: 줄그림 문자(└─ └┄) 대신 선으로 들여쓰기를 그린다. 실선 = 확실, 파선 = 추론. */
+function railHtml(rows, i, W = 18) {
+  const r = rows[i]
+  const l = r.lvl
+  if (!l) return ''
+  const next = (k) => {
+    for (let j = i + 1; j < rows.length; j++) {
+      const lj = rows[j].lvl || 0
+      if (lj < k) return null
+      if (lj === k) return rows[j]
+    }
+    return null
+  }
+  let h = ''
+  for (let k = 1; k <= l; k++) {
+    const x = (k - 1) * W + 7
+    const sib = next(k)
+    if (k < l) {
+      if (sib) { const s = lineOf(sib); h += `<i style="left:${x}px;--c:${s.c}" class="${s.dash ? 'dash' : ''}"></i>` }
+    } else {
+      const s = lineOf(r)
+      if (sib) { const n = lineOf(sib); h += `<i style="left:${x}px;--c:${n.c}" class="${n.dash ? 'dash' : ''}"></i>` }
+      h += `<i style="left:${x}px;--c:${s.c}" class="el ${s.dash ? 'dash' : ''}"></i>`
+    }
+  }
+  return `<span class="rail" style="width:${l * W}px" aria-hidden="true">${h}</span>`
+}
+
+const CONF_TEXT = { certain: '확실', inferred: '추론', ambiguous: '모호', unexplained: '설명 안 됨' }
+function confHtml(conf) {
+  return `<span class="cf ${conf}"><svg viewBox="0 0 24 6" aria-hidden="true"><line x1="0" y1="3" x2="24" y2="3"/></svg>${CONF_TEXT[conf]}</span>`
+}
+function numCell(v, cls, sign) {
+  return v ? `<td class="n ${cls}">${sign}${v}</td>` : '<td class="n z" aria-label="없음">·</td>'
+}
+function maxRows(d) { return Math.max(...d.tree.filter((r) => r.t === 'tbl').map((r) => r.d + r.u + r.i)) }
+
+/** 원인 트리 tbody. opts: { bar, review, summary, toggle, onlyNums } */
+function treeBody(opts = {}) {
+  const d = D()
+  const max = maxRows(d)
+  const ncol = opts.cols
+  let h = `<tr class="total"><th scope="row" colspan="${opts.bar ? 2 : 1}">합계 <span class="muted" style="font-weight:500">· ${d.total.tables}개 테이블 · 순변경</span></th>${numCell(d.total.del, 'del', '−')}${numCell(d.total.upd, 'upd', '≠')}${numCell(d.total.ins, 'ins', '+')}<td colspan="${ncol - (opts.bar ? 5 : 4)}" class="muted" style="font-weight:500;font-size:12.5px">${d.total.rows}행</td></tr>`
+  d.tree.forEach((r, i) => {
+    if (r.t === 'stmt') {
+      h += `<tr class="stmt"><td colspan="${ncol}"><span class="tn"><span class="why direct" style="background:var(--fg);color:var(--bg)">문장</span><span class="mono" style="color:var(--fg)">${esc(r.text)}</span></span></td></tr>`
+      return
+    }
+    if (r.t === 'trg') {
+      h += `<tr class="trg ${r.obs === false ? 'noobs' : ''}" aria-level="${r.lvl + 1}"><td colspan="${ncol}"><span class="tn">${railHtml(d.tree, i)}${IC.bolt}<span style="color:var(--c-trg-text);font-weight:600">트리거</span><span class="nmt">${nmHtml(r.name)}</span>${r.obs ? '<span class="tag">관측됨</span>' : '<span class="tag dash" title="정적 분석상 불렸을 수 있으나 감사 로그에 흔적이 없습니다">관측 안 됨</span>'}${r.note ? `<span>${esc(r.note)}</span>` : ''}</span></td></tr>`
+      return
+    }
+    const sel = S.sel === r.id
+    const tot = r.d + r.u + r.i
+    const open = S.open.has(r.id)
+    h += `<tr class="row" role="row" data-id="${r.id}" aria-level="${r.lvl + 1}" aria-selected="${sel}" ${opts.toggle ? `aria-expanded="${open}"` : ''} tabindex="${sel ? 0 : -1}">`
+    h += `<th scope="row"><span class="tn">${railHtml(d.tree, i)}${r.c !== 'trg' ? `<span class="why ${r.c}">${esc(r.why)}</span>` : ''}<span class="nm" title="${esc(r.name)}">${nmHtml(r.name)}</span>${r.multi ? `<button type="button" class="tag" aria-label="${esc(r.multi)}: 모든 경로 펼치기" title="이 테이블을 바꾼 발동과 경로 수"><span class="ml">${esc(r.multi)}</span><span class="ms">${esc(r.multiShort)}</span></button>` : ''}</span></th>`
+    if (opts.bar) h += `<td><div class="bar" style="--c:${C_VAR[r.c]}"><i style="width:${Math.max(8, (tot / max) * 100)}%"></i></div></td>`
+    h += numCell(r.d, 'del', '−') + numCell(r.u, 'upd', '≠') + numCell(r.i, 'ins', '+')
+    h += `<td>${confHtml(r.conf)}</td>`
+    if (opts.summary) h += `<td class="sumc"><span class="mono">${esc(r.sum)}</span></td>`
+    if (opts.review) {
+      const need = r.conf !== 'certain'
+      const done = S.reviewed.has(r.id)
+      h += `<td class="rvc">${!need ? '<span class="muted" style="font-size:12.5px">확인 불필요</span>' : done ? `<span class="rv yes">${IC.check}값 봄</span>` : `<span class="rv no">${IC.ring}아직</span>`}</td>`
+    }
+    if (opts.toggle) h += `<td class="tgc">${open ? IC.down : IC.chev}</td>`
+    h += '</tr>'
+    if (opts.toggle && open) h += `<tr class="exp"><td colspan="${ncol}"><div class="expin" style="margin-left:${r.lvl * 18 + 10}px">${valuesHtml(r.id, { inline: true })}</div></td></tr>`
+  })
+  return h
+}
+
+function pathHtml(p, times) {
+  return `<div class="path">${p.map((s, k) => `${k ? IC.arrow : ''}<span class="st ${s[1] || ''}">${esc(s[0])}</span>`).join('')}${times ? `<span class="x">×${times}</span>` : ''}</div>`
+}
+
+function valuesHtml(id, o = {}) {
+  const d = D()
+  const v = d.vals[id]
+  const r = d.tree.find((x) => x.id === id)
+  if (!v) return ''
+  let h = ''
+  if (!o.inline) h += `<div class="vh"><h2>${nmHtml(r.name)}</h2><span class="op ${v.op}">${v.opText}</span>${confHtml(r.conf)}</div>`
+  h += `<div class="paths" aria-label="원인 경로">${v.paths.map((p, k) => pathHtml(p, v.times && v.times[k])).join('')}</div>`
+  for (const row of v.rows) {
+    h += `<div class="key">키 ${esc(row.key)}</div>`
+    h += '<table class="vals"><colgroup><col style="width:30%"><col><col></colgroup><thead><tr><th>열</th><th>지금 <span>원본 AW_Origin</span></th><th>적용 후 <span>미리보기 결과</span></th></tr></thead><tbody>'
+    for (const c of row.cols) {
+      const lbl = c[3] ? `<span class="lbl">${esc(c[3])}</span>` : ''
+      const b = c[1] === null ? '<td class="none">없음</td>' : `<td class="v before">${esc(c[1])}</td>`
+      const a = c[2] === null ? '<td class="none">삭제됨</td>' : `<td class="v after">${esc(c[2])}</td>`
+      h += `<tr class="ch"><td class="col">${esc(c[0])}${lbl}</td>${b}${a}</tr>`
+    }
+    h += '</tbody></table>'
+  }
+  if (v.same) h += `<div class="more"><span>바뀐 열만 보입니다. 그대로인 열 ${v.same}개(키 포함)</span><button type="button" class="btn quiet sm">모두 보기</button></div>`
+  else if (v.rest) h += `<div class="more"><span>${esc(v.rest)}</span><button type="button" class="btn quiet sm">모두 보기</button></div>`
+  return h
+}
+
+function ledeHtml(o = {}) {
+  const d = D()
+  const total = d.mix.reduce((a, m) => a + m.rows, 0)
+  const mix = d.mix.map((m) => `<span class="seg"><span class="sw ${m.conf !== 'certain' ? 'inf' : ''}" style="--c:${C_VAR[m.c]}"></span>${m.label} <b>${m.rows}행</b> <span>${CONF_TEXT[m.conf]}</span></span>`).join('<span aria-hidden="true">+</span>')
+  const stack = `<span class="stack" aria-hidden="true">${d.mix.map((m) => `<i style="--c:${C_VAR[m.c]};flex:${m.rows}"></i>`).join('')}</span>`
+  const ops = [d.total.del && `삭제 ${d.total.del}`, d.total.upd && `수정 ${d.total.upd}`, d.total.ins && `추가 ${d.total.ins}`].filter(Boolean).join(' · ')
+  return `<div class="lede"><h1>${d.lede}</h1><div class="mix">${mix}<span aria-hidden="true">=</span><span class="sum"><b>${total}행</b> (${ops})</span>${o.stack === false ? '' : stack}</div></div>`
+}
+
+function legendHtml() {
+  return `<div class="legend"><span>들여쓰기 = 원인</span>${confHtml('certain')}${confHtml('inferred')}<span class="cf amb"><svg viewBox="0 0 24 6" aria-hidden="true"><line x1="1" y1="3" x2="23" y2="3"/></svg>모호</span><span class="cf unx"><svg viewBox="0 0 24 6" aria-hidden="true"><line x1="0" y1="1.5" x2="24" y2="1.5"/><line x1="0" y1="4.5" x2="24" y2="4.5"/></svg>설명 안 됨</span><span>· 위아래 순서는 실행 순서가 아닙니다</span></div>`
+}
+
+function firingsHtml() {
+  const d = D()
+  const f = d.firings
+  let h = `<div class="fexp"><p><b>발동</b>은 문장·FK 연쇄·트리거가 한 번 실행된 단위입니다. 이 미리보기에서 <b>${f.all}번</b> 발동했고, 그중 <b>${f.writing}번</b>이 행을 썼고 ${f.zero}번은 0행이었습니다. 같은 행을 여러 번 쓰면 여러 번 세므로, 아래 행 수의 합은 순변경 합계(${d.total.rows}행)보다 클 수 있습니다.</p></div>`
+  h += '<table class="vals ftab"><colgroup><col style="width:44px"><col><col style="width:64px"><col style="width:56px"><col style="width:36%"><col style="width:84px"></colgroup><thead><tr><th>#</th><th>테이블</th><th>연산</th><th>행</th><th>원인</th><th>확신도</th></tr></thead><tbody>'
+  const OP = { upd: '수정', ins: '추가', del: '삭제' }
+  for (const r of f.rows) h += `<tr><td class="v">${r[0]}</td><td class="col">${nmHtml(r[1])}</td><td><span class="op ${r[2]}">${OP[r[2]]}</span></td><td class="v">${r[3]}</td><td>${r[4] === 'trg' ? `<span class="why trg">트리거</span> <span class="mono">${nmHtml(r[5])}</span>` : `<span class="why ${r[4]}">${esc(r[5])}</span>`}</td><td>${confHtml(r[6])}</td></tr>`
+  h += `</tbody></table><div class="more"><span>0행 발동 ${f.zero}번은 숨겨 두었습니다</span><button type="button" class="btn quiet sm">보이기</button></div>`
+  return h
+}
+
+function tabsHtml(labels) {
+  const d = D()
+  const L = labels || { tree: '원인 트리', fire: '발동 묶음', graph: '전파 그래프' }
+  const t = (k, ct) => `<button role="tab" data-view="${k}" aria-selected="${S.view === k}">${L[k]}${ct ? `<span class="ct">${ct}</span>` : ''}</button>`
+  return `<div class="views" role="tablist">${t('tree')}${t('fire', d.firings.all)}${t('graph')}</div>`
+}
+
+function graphNote() {
+  return '<div class="gnote"><p><b>전파 그래프는 이 시안에서 바꾸지 않습니다.</b> 지금 화면의 그래프를 그대로 쓰고, 진단에서 나온 두 가지만 고칩니다: 아래 창 안에서 [맞춤]이 보이는 영역에 맞게(F2), 간선 이름표 글자는 대비 4.5:1 이상 색으로.</p></div>'
+}
+
+function condsHtml(short) {
+  return `<div class="conds"><span class="ok">${IC.check}경고 없음 · 적용 조건 ${COND.length}/${COND.length}</span>${short ? '' : `<span>남은 28분</span>`}<button type="button" class="lnk" title="${COND.join(' · ')}">조건 보기</button></div>`
+}
+
+function confirmHtml(o = {}) {
+  const d = D()
+  const tbls = d.tree.filter((r) => r.t === 'tbl').map((r) => `<span class="mono">${nmHtml(r.name)}</span><span class="mono">${r.d ? '−' + r.d : ''}${r.u ? '≠' + r.u : ''}${r.i ? '+' + r.i : ''}</span>`).join('')
+  const inferred = d.tree.filter((r) => r.t === 'tbl' && r.conf !== 'certain')
+  const check = inferred.length
+    ? `<div class="check"><span class="h">원인 점검: ${d.total.rows}행 중 ${inferred.reduce((a, r) => a + r.d + r.u + r.i, 0)}행은 트리거가 바꾼 것으로 추론했습니다</span><ul>${inferred.map((r) => S.reviewed.has(r.id) ? `<li class="yes">${IC.check}<span class="mono">${nmHtml(r.name)}</span> 값을 봤습니다</li>` : `<li class="no">${IC.ring}<span class="mono">${nmHtml(r.name)}</span> 값을 아직 안 봤습니다 <button type="button" class="btn quiet sm" data-goto="${r.id}">지금 보기</button></li>`).join('')}</ul></div>`
+    : ''
+  return `<dialog class="confirm" id="cf" aria-labelledby="cf-t" aria-describedby="cf-first"><form method="dialog" class="cfin">
+    <div class="ttl">${IC.warn}<h2 id="cf-t">원본에 적용</h2></div>
+    <p class="first" id="cf-first">원본에서 ${d.total.rows}행이 ${d.impact}. 되돌릴 수 없습니다.</p>
+    <p class="where">대상 <b>AW_Origin</b> · 샌드박스와 같은 인스턴스(SingleServer) · 미리보기와 결과가 같을 때만 커밋하고, 다르면 롤백합니다</p>
+    <pre>${d.sqlHtml}</pre>
+    <div class="tbls">${tbls}</div>
+    ${o.check === false ? '' : check}
+    <div class="fld"><label for="cf-db">확정하려면 원본 DB 이름 <b class="mono">AW_Origin</b>을 입력하세요</label><input id="cf-db" autocomplete="off" spellcheck="false" value="AW_Origin"><span class="fb" id="cf-fb">일치합니다</span></div>
+    <div class="acts"><button class="btn" value="back">돌아가기</button><button class="btn danger" id="cf-go" value="go">${d.btn}</button></div>
+  </form></dialog>`
+}
+
+function topHtml() {
+  return `<header class="top"><span class="logo">${IC.logo}db-ripple</span><span class="dbs"><b>AW_Origin</b> → AW_Sandbox</span>
+    <span class="state"><span class="dot" aria-hidden="true"></span><b>샌드박스 준비됨</b> · 잠금 없음 · 기준 11-12 14:27</span>
+    <span class="sp"></span>
+    <button class="lnk" title="기준선을 다시 만듭니다. 지금 미리보기의 [적용]은 막히므로 한 번 더 묻습니다">${IC.refresh}샌드박스 새로 고침…</button>
+    <span class="sep" style="width:1px;height:20px;background:var(--line)"></span>
+    <button class="lnk">${IC.help}도움말</button><button class="lnk">${IC.gear}설정</button><button class="lnk" id="theme" aria-pressed="${S.theme === 'dark'}">${IC.moon}테마</button></header>`
+}
+
+function dockHtml() {
+  const b = (k, t) => `<button type="button" data-state="${k}" aria-pressed="${S.state === k}">${t}</button>`
+  return `<b>r4 목업 · ${esc(window.MOCK_NAME || '')}</b>${b('dm2', 'DM2 수정')}${b('dm1', 'DM1 삭제')}${b('confirm', '확인 상자')}<span class="sep"></span><button type="button" data-theme="${S.theme === 'dark' ? 'light' : 'dark'}">${S.theme === 'dark' ? '밝은 테마' : '어두운 테마'}</button><span class="sp"></span><a href="index.html">r4 목차</a>`
+}
+
+function parseHash() {
+  const p = new URLSearchParams(location.hash.slice(1))
+  const st = p.get('state')
+  const th = p.get('theme')
+  return { state: DATA[st] || st === 'confirm' ? st : 'dm2', theme: th === 'dark' ? 'dark' : 'light' }
+}
+function go(state, theme) { history.replaceState(null, '', `#state=${state}&theme=${theme}`); boot() }
+
+function boot() {
+  const { state, theme } = parseHash()
+  const changed = state !== S.state || S.sel === null
+  S.state = state
+  S.theme = theme
+  document.documentElement.dataset.theme = theme
+  if (changed && !S.keep) {
+    const d = D()
+    S.sel = d.selDefault
+    S.reviewed = new Set(d.reviewedDefault)
+    S.open = new Set(window.OPEN_DEFAULT ? window.OPEN_DEFAULT(state) : [])
+    S.view = 'tree'
+  }
+  S.keep = false
+  render()
+  document.getElementById('dock').innerHTML = dockHtml()
+  wireCommon()
+}
+
+function wireCommon() {
+  document.querySelectorAll('[data-state]').forEach((b) => (b.onclick = () => go(b.dataset.state, S.theme)))
+  document.querySelectorAll('[data-theme]').forEach((b) => (b.onclick = () => go(S.state, b.dataset.theme)))
+  const t = document.getElementById('theme')
+  if (t) t.onclick = () => go(S.state, S.theme === 'dark' ? 'light' : 'dark')
+  document.querySelectorAll('.views button').forEach((b) => (b.onclick = () => { S.view = b.dataset.view; render(); wireCommon() }))
+  document.querySelectorAll('tr.row').forEach((tr) => {
+    tr.onclick = () => select(tr.dataset.id)
+    tr.onkeydown = (e) => {
+      const rows = [...document.querySelectorAll('tr.row')]
+      const i = rows.indexOf(tr)
+      if (e.key === 'ArrowDown' && rows[i + 1]) { e.preventDefault(); select(rows[i + 1].dataset.id, true) }
+      if (e.key === 'ArrowUp' && rows[i - 1]) { e.preventDefault(); select(rows[i - 1].dataset.id, true) }
+      if (e.key === 'Enter') select(tr.dataset.id, true)
+    }
+  })
+  const dlg = document.getElementById('cf')
+  if (dlg) {
+    if (S.state === 'confirm' && !dlg.open) dlg.showModal()
+    const inp = document.getElementById('cf-db')
+    const fb = document.getElementById('cf-fb')
+    const goBtn = document.getElementById('cf-go')
+    const upd = () => {
+      const ok = inp.value === 'AW_Origin'
+      fb.textContent = ok ? '일치합니다' : inp.value ? `아직 일치하지 않습니다(입력 ${inp.value.length}자 / AW_Origin 9자)` : '원본 DB 이름을 그대로 입력하세요'
+      fb.className = 'fb' + (ok || !inp.value ? '' : ' bad')
+      goBtn.setAttribute('aria-disabled', String(!ok))
+    }
+    inp.oninput = upd
+    upd()
+    if (S.state === 'confirm') inp.focus()
+    dlg.onclose = () => { if (S.state === 'confirm') go('dm2', S.theme) }
+    dlg.querySelectorAll('[data-goto]').forEach((b) => (b.onclick = (e) => { e.preventDefault(); S.sel = b.dataset.goto; S.open.add(b.dataset.goto); S.keep = true; dlg.close() }))
+  }
+  document.querySelectorAll('[data-apply]').forEach((b) => (b.onclick = () => go('confirm', S.theme)))
+  document.querySelectorAll('[data-pick]').forEach((b) => (b.onclick = () => select(b.dataset.pick, false)))
+  if (window.WIRE) window.WIRE()
+}
+
+function select(id, focus) {
+  S.sel = id
+  if (window.ON_SELECT) window.ON_SELECT(id)
+  render()
+  wireCommon()
+  if (focus) document.querySelector(`tr.row[data-id="${id}"]`)?.focus()
+}
+
+window.addEventListener('hashchange', boot)
+document.addEventListener('DOMContentLoaded', boot)
+
+window.MOCK_NAME = '시안 A · 검토대'
+
+function render() {
+  const d = D()
+  const row = d.tree.find((r) => r.id === S.sel)
+  const inferred = d.tree.filter((r) => r.t === 'tbl' && r.conf !== 'certain')
+  const seen = inferred.filter((r) => S.reviewed.has(r.id)).length
+  const body =
+    S.view === 'tree'
+      ? `<table class="tree" role="treegrid" aria-label="테이블 단위 원인 트리. 위아래 화살표로 옮기고 Enter로 고릅니다"><colgroup><col><col class="cb" style="width:96px"><col style="width:64px"><col style="width:64px"><col style="width:64px"><col style="width:86px"><col class="cr" style="width:96px"></colgroup>
+        <thead><tr><th scope="col">원인과 테이블</th><th scope="col"><span class="sr-only">행 수 막대</span></th><th scope="col" class="n">−삭제</th><th scope="col" class="n">≠수정</th><th scope="col" class="n">+추가</th><th scope="col">확신도</th><th scope="col">값 확인</th></tr></thead>
+        <tbody>${treeBody({ bar: true, review: true, cols: 7 })}</tbody></table>${legendHtml()}<p class="zero">${d.zero}</p>`
+      : S.view === 'fire'
+        ? firingsHtml()
+        : graphNote()
+  const need = row && row.conf !== 'certain'
+  const mark = need
+    ? `<div class="mark"><input type="checkbox" id="rv" ${S.reviewed.has(row.id) ? 'checked' : ''}><label for="rv">값을 확인했습니다</label><span class="muted">추론으로 설명된 테이블</span></div>`
+    : ''
+  const prog = inferred.length
+    ? `<div class="prog"><span class="h">추론으로 설명된 테이블 ${inferred.length}개 중 ${seen}개의 값을 확인했습니다</span><div class="pills">${inferred
+        .map((r) => `<button type="button" class="pill ${S.reviewed.has(r.id) ? 'yes' : 'no'}" data-pick="${r.id}" aria-current="${S.sel === r.id}">${S.reviewed.has(r.id) ? IC.check : IC.ring}${esc(r.name.split('.').pop())}</button>`)
+        .join('')}</div></div>`
+    : `<div class="prog"><span class="h">모든 원인이 확실합니다</span><span class="muted">FK 연쇄와 문장만 행을 바꿨습니다. 따로 확인할 추론이 없습니다.</span></div>`
+  document.getElementById('app').innerHTML = `${topHtml()}
+  <div class="sqlbar"><span class="code">${d.sqlHtml}</span><span class="pv"><span class="dot" aria-hidden="true"></span>미리보기 정상 · ${d.ms}</span><button class="btn sm">SQL 펴기</button><button class="btn sm">다시 실행 <kbd>Ctrl</kbd>+<kbd>Enter</kbd></button></div>
+  <main class="a-main">
+    <section class="tp" aria-label="원인">
+      <div class="head">${ledeHtml()}</div>
+      ${tabsHtml()}
+      <div class="body">${body}</div>
+    </section>
+    <aside class="rp" aria-label="고른 테이블과 적용">
+      <div class="rbody">${valuesHtml(S.sel)}${mark}</div>
+      <div class="decide">
+        ${prog}
+        ${condsHtml()}
+        <p class="what">적용하면 원본 <span class="mono">AW_Origin</span>에서 <span class="n">${d.total.rows}행</span>이 ${d.impact}</p>
+        <div class="acts"><button class="btn">미리보기 취소</button><button class="btn ink" data-apply>원본에 적용…</button></div>
+      </div>
+    </aside>
+  </main>${confirmHtml()}`
+}
+
+window.WIRE = () => {
+  const cb = document.getElementById('rv')
+  if (cb) cb.onchange = () => { cb.checked ? S.reviewed.add(S.sel) : S.reviewed.delete(S.sel); render(); wireCommon() }
+}
+
+</script>
+</body>
+</html>

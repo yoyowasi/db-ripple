@@ -82,9 +82,30 @@ const flags = computed(() => {
   return out
 })
 
-function refresh(): void {
-  if (!refreshBlocked.value) void sandbox.refresh()
+/**
+ * 검증된 미리보기가 살아 있으면 새로 고침이 그 미리보기의 [적용]을 막으므로 한 번 더 누르게 한다(진단 F22: 확인 없이 수 분짜리 재구축이 시작됐다).
+ * 첫 클릭은 단추 글자만 "한 번 더 누르면 새로 고침"으로 바꾸고, 5초 안에 다시 누르면 시작한다. 새로 고침이 필요한 상태(오래됨·오염·오류)면 바로 시작한다.
+ */
+const armed = ref(false)
+let armTimer = 0
+const livePreview = computed(() => !!preview.preview && !preview.consumed && !preview.applyResult)
+const needsConfirm = computed(() => livePreview.value && !refreshUrgent.value)
+function disarm(): void {
+  armed.value = false
+  window.clearTimeout(armTimer)
 }
+function refresh(): void {
+  if (refreshBlocked.value) return
+  if (needsConfirm.value && !armed.value) {
+    armed.value = true
+    window.clearTimeout(armTimer)
+    armTimer = window.setTimeout(disarm, 5000)
+    return
+  }
+  disarm()
+  void sandbox.refresh()
+}
+onBeforeUnmount(() => window.clearTimeout(armTimer))
 
 // 팝오버: 바깥을 누르거나 Esc면 닫는다.
 const det = ref<HTMLDetailsElement | null>(null)
@@ -179,10 +200,12 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
         class="btn btn-sm"
         :class="{ 'btn-primary': refreshUrgent }"
         :aria-disabled="refreshBlocked"
-        :title="refreshTitle"
+        :title="refreshTitle ?? (needsConfirm ? '기준선을 다시 만들면 지금 미리보기의 [적용]이 막힙니다' : undefined)"
         @click="refresh"
+        @blur="disarm"
+        @keydown.esc="disarm"
       >
-        {{ sandbox.refreshing ? '새로 고치는 중…' : '샌드박스 새로 고침' }}
+        {{ sandbox.refreshing ? '새로 고치는 중…' : armed ? '한 번 더 누르면 새로 고침([적용] 막힘)' : needsConfirm ? '샌드박스 새로 고침…' : '샌드박스 새로 고침' }}
       </button>
       <button type="button" class="btn btn-sm thm" :aria-pressed="theme === 'dark'" title="어두운 테마" @click="toggle">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
@@ -363,13 +386,15 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
 }
 .flag.err {
   background: var(--err-bg);
-  color: var(--err);
+  color: var(--err-ink);
 }
 .sbar .btn {
   font-size: 13px;
 }
 .thm {
   gap: 6px;
+  /* 테마 단추를 새로 고침에서 떼어 잘못 누르지 않게(진단 F22) */
+  margin-left: 10px;
 }
 @media (max-width: 1180px) {
   .sbar {

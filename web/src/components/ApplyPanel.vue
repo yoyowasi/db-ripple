@@ -1,10 +1,13 @@
 <script setup lang="ts">
-// 오른쪽 위 고정 적용 상자(리디자인 시안 2026-11-23): 큰 합계 숫자("이 쿼리를 적용하면 4행 삭제") → 접이식 적용 조건 n/n · 남은 시간 → [원본에 적용] [미리보기 취소].
-// 꺼져 있으면 disabled 대신 aria-disabled 로 두고 이유 목록을 aria-describedby 로 잇는다. 누르면 화면 가운데 확인 대화상자(테이블별 건수 · 원본 DB 이름 입력)가 2단계 확인을 맡는다.
+// 오른쪽 칸 아래 적용 칸(시안 A 검토대, 2026-12-09): 추론 테이블 값 확인 진행 → 접이식 적용 조건 n/n · 남은 시간 →
+// "적용하면 원본 X에서 n행이 바뀝니다" → [미리보기 취소] [원본에 적용…]. 화면에서 가장 큰 숫자를 원인 문장에 넘기려고 큰 합계 숫자는 뺐다(진단 F23).
+// 꺼져 있으면 disabled 대신 aria-disabled 로 두고 이유 목록을 aria-describedby 로 잇는다. 누르면 화면 가운데 확인 대화상자
+// (SQL · 테이블별 건수 · 원인 점검 · 원본 DB 이름 입력)가 2단계 확인을 맡는다. 원인 점검은 표시만 하고 적용을 막지 않는다.
 // 적용을 시도한 뒤에는 결과 한 줄과 다음 행동([새 미리보기]·[샌드박스 새로 고침])만 둔다. 자세한 대조는 본문의 ApplyResultView.
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useNow } from '../composables/useNow'
 import { evaluateApplyGate } from '../lib/applyGate'
+import { compareRows } from '../lib/compare'
 import { formatCount, formatTime } from '../lib/format'
 import { applyStatusLine, netTotals } from '../lib/summary'
 import { usePreviewStore } from '../stores/preview'
@@ -15,6 +18,16 @@ import { mergeNetRows } from './rail/rowOps'
 
 const store = usePreviewStore()
 const sandbox = useSandboxStore()
+const emit = defineEmits<{ pick: [table: string] }>()
+
+/** 추론·모호·설명 안 됨으로 설명된 테이블(값을 확인할 대상)과 확인 여부 */
+const toReview = computed(() =>
+  (store.preview ? compareRows(store.preview) : [])
+    .filter((r) => r.conf !== 'certain')
+    .map((r) => ({ table: r.table, name: r.name, rows: r.total, seen: store.reviewed.has(r.table) })),
+)
+const seenCount = computed(() => toReview.value.filter((x) => x.seen).length)
+const reviewRows = computed(() => toReview.value.reduce((a, x) => a + x.rows, 0))
 const now = useNow(1000) // HomeView와 같은 간격: 만료 판정 시계가 어긋나지 않게
 
 const gate = computed(() =>
@@ -56,6 +69,13 @@ const org = computed(() => {
   }
 })
 const dbMatches = computed(() => org.value.database !== '' && typedDb.value.trim().toLowerCase() === org.value.database.toLowerCase())
+/** 입력 상태 한 줄(진단 F29: 틀려도 아무 반응이 없었다) */
+const typedNote = computed(() => {
+  const v = typedDb.value.trim()
+  if (!v) return { text: `원본 DB 이름 ${org.value.database}을 그대로 입력하세요.`, bad: false }
+  if (dbMatches.value) return { text: '이름이 일치합니다.', bad: false }
+  return { text: `아직 일치하지 않습니다(입력 ${v.length}자 / ${org.value.database} ${org.value.database.length}자).`, bad: true }
+})
 const needsWeak = computed(() => store.needsWeakConsent)
 const canConfirm = computed(() => dbMatches.value && (!needsWeak.value || weakOk.value))
 const applyBtn = ref<HTMLButtonElement | null>(null)
@@ -86,7 +106,16 @@ async function openModal(): Promise<void> {
   await nextTick()
   const d = confirmBox.value as HTMLDialogElement | null
   if (d && !d.open) d.showModal()
-  d?.focus()
+  // 이름이 맞아야만 확정되므로 입력란에 바로 초점을 둔다(진단 F28)
+  ;(d?.querySelector<HTMLInputElement>('#cf-db') ?? d)?.focus()
+}
+/** 원인 점검의 [지금 보기]: 확인 상자를 닫고 그 테이블을 고른다 */
+async function reviewNow(table: string): Promise<void> {
+  confirming.value = false
+  emit('pick', table)
+  // 상자가 사라지며 초점이 body로 떨어지지 않게, 고른 테이블의 "값을 확인했습니다" 표시로 옮긴다
+  await nextTick()
+  ;(document.querySelector<HTMLElement>('.review .mark input') ?? applyBtn.value)?.focus()
 }
 async function ask(): Promise<void> {
   if (!gate.value.enabled) return
@@ -167,10 +196,6 @@ const single = computed(() => {
   if (t.updated === t.total) return { verb: '수정', impact: '수정됩니다' }
   return null
 })
-const sumText = computed(() =>
-  totals.value.total === 0 ? '행 변경' : `행 ${single.value?.verb ?? '변경'} · ${formatCount(totals.value.tables)}개 테이블`,
-)
-const bigTone = computed(() => (totals.value.total === 0 ? 'zero' : totals.value.deleted === totals.value.total ? 'del' : 'chg'))
 /** 섞였을 때만: "수정 3 · 추가 1" */
 const mixLine = computed(() => {
   const t = totals.value
@@ -189,41 +214,26 @@ const impactLine = computed(() => {
 })
 const warnCount = computed(() => store.preview?.warnings.length ?? 0)
 
-// 합계 숫자 카운트업: 새 미리보기가 올 때만(같은 미리보기의 재계산·움직임 줄이기 설정이면 바로 값).
-const shown = ref(0)
-let raf = 0
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-watch(
-  () => [store.preview?.previewId, totals.value.total] as const,
-  ([id, end], old) => {
-    cancelAnimationFrame(raf)
-    if (!id || reducedMotion() || (old && old[0] === id)) {
-      shown.value = end
-      return
-    }
-    const t0 = performance.now()
-    const step = (t: number) => {
-      // 첫 프레임의 시각(t)은 t0보다 이를 수 있다. 0 아래를 막지 않으면 -0이나 큰 합계의 음수가 한 프레임 보인다.
-      const p = Math.min(1, Math.max(0, (t - t0) / 700))
-      shown.value = Math.round(end * (1 - (1 - p) ** 3))
-      if (p < 1) raf = requestAnimationFrame(step)
-    }
-    shown.value = 0
-    raf = requestAnimationFrame(step)
-  },
-  { immediate: true },
-)
-onBeforeUnmount(() => cancelAnimationFrame(raf))
 
 /** 확인 대화상자의 테이블별 건수 */
 const confirmRows = computed(() =>
   mergeNetRows(store.preview?.netSummary ?? [])
     .map((r) => {
       const parts: string[] = []
-      if (r.updated) parts.push(`수정 ${formatCount(r.updated)}`)
-      if (r.inserted + r.multisetAdded) parts.push(`추가 ${formatCount(r.inserted + r.multisetAdded)}`)
-      if (r.deleted + r.multisetRemoved) parts.push(`삭제 ${formatCount(r.deleted + r.multisetRemoved)}`)
-      return { table: r.table, text: parts.join(' · ') }
+      const marks: string[] = []
+      if (r.updated) {
+        parts.push(`수정 ${formatCount(r.updated)}`)
+        marks.push(`≠${formatCount(r.updated)}`)
+      }
+      if (r.inserted + r.multisetAdded) {
+        parts.push(`추가 ${formatCount(r.inserted + r.multisetAdded)}`)
+        marks.push(`+${formatCount(r.inserted + r.multisetAdded)}`)
+      }
+      if (r.deleted + r.multisetRemoved) {
+        parts.push(`삭제 ${formatCount(r.deleted + r.multisetRemoved)}`)
+        marks.push(`−${formatCount(r.deleted + r.multisetRemoved)}`)
+      }
+      return { table: r.table, text: parts.join(' · '), marks: marks.join(' ') }
     })
     .filter((x) => x.text),
 )
@@ -232,7 +242,8 @@ const confirmRows = computed(() =>
 const status = computed(() => store.applyResult?.status ?? null)
 const RESULT_TITLE: Record<string, string> = {
   committed: '원본에 커밋함',
-  drift_detected: '적용 안 함 · 원본이 바뀜',
+  // "원본이 바뀜"은 우리가 바꾼 것으로 읽혀서(2026-12-09 진단 F5) 원본 행이 미리보기 뒤에 달라졌다고 쓴다
+  drift_detected: '적용 안 함 · 미리보기 뒤 원본 행이 달라짐',
   rolled_back_mismatch: '적용 안 함 · 결과가 달라 롤백',
 }
 const resultTone = computed(() => (status.value === 'committed' ? 'ok' : 'bad'))
@@ -322,13 +333,26 @@ function newPreview(): void {
     </template>
 
     <template v-else>
-      <div v-if="store.preview" class="sum">
-        <div class="lbl">이 쿼리를 적용하면<span v-if="remain" class="remain">{{ remain }}</span></div>
-        <div class="big" :class="bigTone">
-          <span aria-hidden="true">{{ formatCount(shown) }}</span><span class="sr-only">{{ formatCount(totals.total) }}</span><small>{{ sumText }}</small>
+      <div v-if="store.preview && toReview.length" class="prog">
+        <span class="ph">추론으로 설명된 테이블 {{ formatCount(toReview.length) }}개 중 {{ formatCount(seenCount) }}개의 값을 확인했습니다</span>
+        <div class="pills">
+          <button
+            v-for="x in toReview"
+            :key="x.table"
+            type="button"
+            class="pill"
+            :class="x.seen ? 'yes' : 'no'"
+            :aria-current="store.selectedTable === x.table ? 'true' : undefined"
+            :title="x.table"
+            @click="emit('pick', x.table)"
+          >
+            <svg v-if="x.seen" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+            <svg v-else viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" /></svg>
+            {{ x.name }}<span class="sr-only">{{ x.seen ? ' 확인함' : ' 아직' }}</span>
+          </button>
         </div>
-        <div v-if="mixLine" class="mix">{{ mixLine }}</div>
       </div>
+      <p v-else-if="store.preview && totals.total" class="prog ph">모든 원인이 확실합니다. 따로 확인할 추론이 없습니다.</p>
       <p v-if="emptyNote" class="hint">{{ emptyNote }}</p>
 
       <!-- 적용 조건: 모두 충족이면 한 줄로 접는다. 미충족이 있으면 펼쳐 이유를 모두 보인다. -->
@@ -350,6 +374,7 @@ function newPreview(): void {
           </ul>
         </details>
         <span v-else-if="store.preview" class="cnt bad">조건 {{ okCount }}/{{ items.length }} 충족</span>
+        <span v-if="remain" class="remain">{{ remain }}</span>
       </div>
       <div v-if="!allOk && store.preview" class="gdet bad">
         <ul id="apply-reasons" class="gate">
@@ -367,8 +392,13 @@ function newPreview(): void {
         <li v-for="it in items.filter((x) => !x.ok)" :key="it.label">{{ it.label }}</li>
       </ul>
 
+      <p v-if="store.preview && totals.total" class="what">
+        적용하면 원본 <span class="mono">{{ originDb }}</span>에서 <b>{{ formatCount(totals.total) }}행</b>이 {{ single?.impact ?? '바뀝니다' }}<small v-if="mixLine"> · {{ mixLine }}</small>
+      </p>
+
       <!-- 두 단추 모두 누른 뒤에도 사라지지 않게 늘 두고 aria-disabled로 끈다(초점이 body로 떨어지지 않게) -->
       <div class="actrow">
+        <button type="button" class="btn" :aria-disabled="!canCancel" @click="onCancel">{{ cancelLabel }}</button>
         <button
           ref="applyBtn"
           type="button"
@@ -379,9 +409,8 @@ function newPreview(): void {
           :aria-controls="gate.enabled ? 'apply-confirm' : undefined"
           @click="ask"
         >
-          {{ store.applying ? '적용 중…' : '원본에 적용' }}
+          {{ store.applying ? '적용 중…' : '원본에 적용…' }}
         </button>
-        <button type="button" class="btn" :aria-disabled="!canCancel" @click="onCancel">{{ cancelLabel }}</button>
       </div>
 
       <p v-if="store.applying" class="lock" role="status">
@@ -402,24 +431,44 @@ function newPreview(): void {
         @click="onDialogClick"
       >
       <div class="cfin">
-        <h4 id="cf-h">원본 DB 변경 확인</h4>
+        <h4 id="cf-h" class="cfttl">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2.5 20h19z" /><path d="M12 10v5M12 17.5v.5" /></svg>
+          원본에 적용
+        </h4>
         <p id="cf-d">
           <b v-if="impactLine" class="impact">{{ impactLine }}</b>
           원본 {{ originDb }}에서 같은 SQL을 다시 실행하고 결과가 같을 때만 커밋합니다. 되돌릴 수 없습니다.
         </p>
+        <pre class="cfsql">{{ store.previewSql }}</pre>
         <table v-if="confirmRows.length" class="cfrows">
           <caption class="sr-only">바뀌는 테이블과 건수</caption>
           <tbody>
             <tr v-for="r in confirmRows" :key="r.table">
               <th scope="row" class="mono">{{ r.table }}</th>
-              <td>{{ r.text }}</td>
+              <td><span aria-hidden="true">{{ r.marks }}</span><span class="sr-only">{{ r.text }}</span></td>
             </tr>
           </tbody>
         </table>
+        <div v-if="toReview.length" class="check">
+          <b>원인 점검: {{ formatCount(totals.total) }}행 중 {{ formatCount(reviewRows) }}행은 원인을 추론했습니다</b>
+          <ul>
+            <li v-for="x in toReview" :key="x.table" :class="x.seen ? 'yes' : 'no'">
+              <svg v-if="x.seen" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>
+              <svg v-else viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="4.6" /></svg>
+              <span class="mono">{{ x.table }}</span>
+              <span>{{ x.seen ? '값을 봤습니다' : '값을 아직 안 봤습니다' }}</span>
+              <button v-if="!x.seen" type="button" class="now" @click="reviewNow(x.table)">지금 보기</button>
+            </li>
+          </ul>
+        </div>
         <dl class="org">
           <template v-if="org.server">
             <dt>서버</dt>
             <dd class="mono">{{ org.server }}</dd>
+          </template>
+          <template v-else-if="!isSplit">
+            <dt>서버</dt>
+            <dd>샌드박스와 같은 인스턴스</dd>
           </template>
           <dt>DB</dt>
           <dd class="mono">{{ org.database }}</dd>
@@ -437,10 +486,20 @@ function newPreview(): void {
           <p>원본 데이터가 클수록 [적용] 동안 원본 행 잠금이 길어집니다(합성 1GB에서 약 5초 측정).</p>
           <label class="chk"><input v-model="weakOk" type="checkbox" /> 위 한계를 이해하고 약한 검증으로 적용합니다</label>
         </div>
-        <p v-else class="hint">원본에 스냅샷 권한이 없으면 서버가 약한 검증 동의를 물어봅니다.</p>
+        <p v-else class="hint">원본에 스냅샷을 만들 권한이 없으면, 더 약한 비교로 적용할지 한 번 더 묻습니다.</p>
         <div class="typed">
           <label for="cf-db">확정하려면 원본 DB 이름 <code>{{ org.database }}</code>을 입력하세요</label>
-          <input id="cf-db" v-model="typedDb" type="text" class="field" spellcheck="false" autocomplete="off" @keydown.enter.prevent="doApply" />
+          <input
+            id="cf-db"
+            v-model="typedDb"
+            type="text"
+            class="field"
+            spellcheck="false"
+            autocomplete="off"
+            aria-describedby="cf-note"
+            @keydown.enter.prevent="doApply"
+          />
+          <span id="cf-note" class="tnote" :class="{ bad: typedNote.bad }" aria-live="polite">{{ typedNote.text }}</span>
         </div>
         <div class="row">
           <button type="button" class="btn" @click="back">돌아가기</button>
@@ -456,44 +515,163 @@ function newPreview(): void {
 </template>
 
 <style scoped>
+.cfsql {
+  max-height: 7.5em;
+  margin: 0;
+  overflow: auto;
+  padding: 8px 10px;
+  border-radius: var(--r);
+  background: var(--sunk);
+  font: 12.5px / 1.5 var(--mono);
+  white-space: pre-wrap;
+}
+.check {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: 13px;
+}
+.check ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.check li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.check li .mono {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.check li > span:not(.mono) {
+  flex: none;
+}
+.check .now {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: 600 12px var(--ui);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.cfttl {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cfttl svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  fill: none;
+  stroke: var(--err-ink);
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.check li.yes {
+  color: var(--ok);
+}
+.check li.no {
+  color: var(--warn);
+  font-weight: 600;
+}
+.check .mono {
+  font-size: 12.5px;
+}
+.tnote {
+  color: var(--muted);
+  font-size: 12px;
+}
+.tnote.bad {
+  color: var(--err-ink);
+}
 .apply {
   display: grid;
   gap: 10px;
   min-width: 0;
   padding: 16px;
 }
-/* 큰 합계: 이 상자에서 가장 먼저 읽히는 값 */
-.sum .lbl {
-  display: flex;
-  justify-content: space-between;
+/* 값 확인 진행: 추론 테이블마다 알약(확인함 초록 · 아직 황색 점선), 누르면 그 테이블을 고른다 */
+.prog {
+  display: grid;
   gap: 8px;
-  color: var(--muted);
+  margin: 0;
   font-size: 13px;
 }
-.big {
-  font-size: 40px;
-  font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
+.ph {
+  font-weight: 600;
 }
-.big small {
-  margin-left: 6px;
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--panel);
   color: var(--fg);
+  font: 500 12px var(--mono);
+  cursor: pointer;
+}
+.pill svg,
+.check svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pill.yes {
+  color: var(--ok);
+}
+.pill.no {
+  border-style: dashed;
+  border-color: var(--k-fires);
+  color: var(--warn);
+}
+.pill[aria-current='true'] {
+  outline: 2px solid var(--fg);
+  outline-offset: 1px;
+}
+/* 결과 문장: 무엇이 몇 행 바뀌는지(큰 숫자 대신 문장 속 굵은 숫자) */
+.what {
+  margin: 0;
   font-size: 15px;
-  font-weight: 500;
-  letter-spacing: 0;
+  font-weight: 600;
+  line-height: 1.45;
 }
-.big.del {
-  color: var(--err);
+.what b {
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
 }
-.big.zero {
-  color: var(--muted);
-}
-.mix {
-  margin-top: 2px;
+.what small {
   color: var(--muted);
   font-size: 13px;
+  font-weight: 400;
 }
 .actrow {
   display: flex;
@@ -502,15 +680,16 @@ function newPreview(): void {
 .actrow .btn {
   flex: none;
 }
+/* [원본에 적용…]: 다음 단계가 확인 상자라 결정 색(빨강)은 확정 단추에만 두고 여기는 진한 잉크(진단 F33) */
 .go {
   flex: 1;
   min-width: 0;
   min-height: 38px;
   padding: 6px 10px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--fg);
   border-radius: var(--r);
-  background: var(--accent);
-  color: var(--accent-fg);
+  background: var(--fg);
+  color: var(--panel);
   font: 600 14px / 1.25 var(--ui);
   cursor: pointer;
   transition:
@@ -531,7 +710,7 @@ function newPreview(): void {
 }
 .condrow {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 13px;
@@ -549,7 +728,7 @@ function newPreview(): void {
   border-radius: 50%;
   background: var(--add-bg);
   color: var(--add-fg);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 800;
 }
 .cnt.bad {
@@ -690,8 +869,8 @@ function newPreview(): void {
   overflow: auto;
   padding: 0;
   color: var(--fg);
+  /* 위험 표시는 제목의 경고 표시와 빨간 첫 줄·확정 단추가 맡는다(한쪽 굵은 띠는 둥근 상자와 어긋나 뺐다) */
   border: 1px solid var(--ctl);
-  border-top: 4px solid var(--err);
   border-radius: var(--r-lg);
   background: var(--panel);
   box-shadow: 0 12px 32px rgb(0 0 0 / 0.25);
@@ -775,7 +954,7 @@ function newPreview(): void {
 }
 .confirm h4 {
   margin: 0 0 4px;
-  font: 600 14px var(--ui);
+  font: 700 17px var(--ui);
 }
 .confirm p {
   margin: 0 0 8px;
