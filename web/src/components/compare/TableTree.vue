@@ -257,7 +257,7 @@ const split = (t: string) => {
   table-layout: fixed;
 }
 .c-n {
-  width: 64px;
+  width: 92px;
 }
 .c-conf {
   width: 104px;
@@ -272,8 +272,32 @@ const split = (t: string) => {
   .c-bar {
     width: 56px;
   }
+  .c-n {
+    width: 88px;
+  }
   .c-rev {
     width: 80px;
+  }
+  .grid th.n,
+  .grid td.n {
+    padding: 0 6px;
+  }
+  .total .n {
+    font-size: 14px;
+  }
+}
+@media (min-width: 1680px) {
+  .c-bar {
+    width: 120px;
+  }
+  .c-n {
+    width: 100px;
+  }
+  .c-conf {
+    width: 116px;
+  }
+  .c-rev {
+    width: 104px;
   }
 }
 .barc .trk {
@@ -308,6 +332,10 @@ const split = (t: string) => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.grid th.n,
+.grid td.n {
+  padding: 0 8px;
 }
 .grid thead th {
   position: sticky;

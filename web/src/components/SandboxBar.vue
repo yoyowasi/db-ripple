@@ -191,6 +191,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
           </template>
         </div>
       </details>
+      <span v-else-if="sandbox.noSession" class="err">세션 만료</span>
       <b v-else-if="sandbox.statusError" class="err" role="alert" :title="sandbox.statusError">{{ sandbox.statusError }}</b>
       <span v-else class="muted" role="status">샌드박스 상태 확인 중…</span>
       <span v-for="f in flags" :key="f.text" class="flag" :class="f.tone" :title="f.text">{{ f.text }}</span>
@@ -205,7 +206,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
         @blur="disarm"
         @keydown.esc="disarm"
       >
-        {{ sandbox.refreshing ? '새로 고치는 중…' : armed ? '한 번 더 누르면 새로 고침([적용] 막힘)' : needsConfirm ? '샌드박스 새로 고침…' : '샌드박스 새로 고침' }}
+        {{ sandbox.refreshing ? '새로 고치는 중…' : armed ? '한 번 더 누르면 새로 고침' : needsConfirm ? '샌드박스 새로 고침…' : '샌드박스 새로 고침' }}
       </button>
       <button type="button" class="btn btn-sm thm" :aria-pressed="theme === 'dark'" title="어두운 테마" @click="toggle">
         <svg class="ic" viewBox="0 0 16 16" aria-hidden="true">
@@ -396,11 +397,22 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onDoc))
   /* 테마 단추를 새로 고침에서 떼어 잘못 누르지 않게(진단 F22) */
   margin-left: 10px;
 }
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .sbar {
     gap: 6px;
   }
-  .calm {
+  .thm {
+    margin-left: 2px;
+  }
+}
+@media (max-width: 1180px) {
+  .calm,
+  .base {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .dbpair {
     display: none;
   }
 }

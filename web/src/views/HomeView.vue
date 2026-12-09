@@ -136,7 +136,7 @@ const firstError = computed(() => store.diagnostics.find((d) => d.severity === '
 /** 미리보기가 있고 SQL이 그대로면 같은 경고를 알림 칸(preview.warnings)이 말하므로 편집기 아래에는 거부나 바뀐 SQL의 진단만 둔다. */
 const diagUnderEditor = computed(() => {
   if (rejectView.value) return false
-  if (store.analyzeError) return true
+  if (store.analyzeError) return !(sandbox.noSession && store.analyzeError.reason === 'NO_SESSION')
   if (store.diagnostics.length === 0) return false
   const sameAsPreview = !!store.preview && store.sql === store.previewSql
   return !sameAsPreview || store.diagnostics.some((d) => d.severity === 'error')
@@ -940,6 +940,23 @@ const emptyState = computed(() => {
   font: 600 15px var(--ui);
 }
 
+@media (min-width: 1680px) {
+  .body {
+    padding: 14px 20px;
+  }
+  .work {
+    grid-template-columns: minmax(0, 1fr) 580px;
+  }
+  .lhead {
+    padding: 20px 24px 16px;
+  }
+  .rbody {
+    padding: 20px 22px 16px;
+  }
+  .drawer {
+    width: 380px;
+  }
+}
 @media (max-width: 1360px) {
   .work {
     grid-template-columns: minmax(0, 1fr) 420px;

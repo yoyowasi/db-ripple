@@ -951,6 +951,7 @@ function newPreview(): void {
 }
 .typed .field {
   width: 100%;
+  background: var(--bg);
 }
 .confirm h4 {
   margin: 0 0 4px;

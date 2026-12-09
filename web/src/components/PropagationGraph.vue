@@ -49,7 +49,7 @@ const edgeTypes = { ripple: markRaw(RippleEdge) } as never
 const TONES: EdgeTone[] = ['direct', 'call', 'fk', 'fires', 'blocked', 'residual']
 const FIT = { padding: 0.05, maxZoom: 1 }
 
-const { fitView, zoomIn, zoomOut, setViewport, viewport } = useVueFlow({ id: props.flowId })
+const { fitView, zoomIn, zoomOut, setViewport, viewport, onNodesInitialized } = useVueFlow({ id: props.flowId })
 
 /** 표시 순번: 부모가 준 값 그대로, 없으면 같은 규칙으로 계산 */
 const order = computed(() => props.order ?? displayOrder(props.firings))
@@ -262,6 +262,9 @@ watch(wrap, (el) => {
 onBeforeUnmount(() => {
   ro?.disconnect()
   window.clearTimeout(drawTimer)
+})
+onNodesInitialized(() => {
+  if (!fitted || untouched()) void refit()
 })
 
 const groupMembers = computed(() => {

@@ -55,7 +55,7 @@ onBeforeUnmount(() => sandbox.stop())
       </div>
     </details>
     <RouterLink to="/settings" class="set" active-class="on">설정</RouterLink>
-    <RouterLink v-if="sp9Enabled" to="/sp9">SP9 측정(개발용)</RouterLink>
+    <RouterLink v-if="sp9Enabled" to="/sp9">SP9<span class="sp9-ext"> 측정(개발용)</span></RouterLink>
     <component :is="FixturePicker" v-if="FixturePicker" class="menu-end" />
   </nav>
   <RouterView v-slot="{ Component, route }">
@@ -166,9 +166,24 @@ kbd {
   padding: var(--gx);
   outline: none;
 }
-@media (max-width: 1180px) {
+@media (min-width: 1680px) {
   .menu {
-    gap: 10px;
+    padding: 0 20px;
+  }
+}
+@media (max-width: 1480px) {
+  .menu {
+    gap: 12px;
+    padding: 0 12px;
+  }
+  .sp9-ext {
+    display: none;
+  }
+}
+@media (max-width: 999px) {
+  .menu {
+    gap: 8px;
+    padding: 0 10px;
   }
 }
 </style>

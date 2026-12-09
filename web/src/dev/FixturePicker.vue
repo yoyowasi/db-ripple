@@ -54,10 +54,25 @@ select {
   .tag {
     display: none;
   }
+  label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  select {
+    max-width: 150px;
+  }
 }
 @media (max-width: 1280px) {
   select {
-    max-width: 150px;
+    max-width: 120px;
+  }
+}
+@media (max-width: 999px) {
+  select {
+    max-width: 96px;
   }
 }
 </style>
