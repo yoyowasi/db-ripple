@@ -572,7 +572,7 @@
       },
       "data": {
         "displayName": "데이터",
-        "purpose": "SQL·식별자·값·입력란. 트리 숫자 열 14px, 합계 16px 700."
+        "purpose": "SQL·식별자·값·입력란. 트리 숫자 열 14px, 합계 16px 700(1360px 이하 14px)."
       }
     },
     "shadows": [
