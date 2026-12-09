@@ -278,13 +278,6 @@ const split = (t: string) => {
   .c-rev {
     width: 80px;
   }
-  .grid th.n,
-  .grid td.n {
-    padding: 0 6px;
-  }
-  .total .n {
-    font-size: 14px;
-  }
 }
 @media (min-width: 1680px) {
   .c-bar {
@@ -366,6 +359,19 @@ const split = (t: string) => {
 .total .n {
   font-size: 16px;
   font-weight: 700;
+}
+/* 숫자 칸의 좁은 폭 조정은 위 기본 규칙(.grid td.n · .total .n)보다 뒤에 둬야 덮이지 않는다.
+   1680px 미만에서도 6자리 합계(−150,000, 16px 굵게 약 77px)가 말줄임되지 않게 패딩을 줄인다. */
+@media (max-width: 1679px) {
+  .grid th.n,
+  .grid td.n {
+    padding: 0 6px;
+  }
+}
+@media (max-width: 1360px) {
+  .total .n {
+    font-size: 14px;
+  }
 }
 .tcount {
   margin-left: 4px;
