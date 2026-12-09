@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>db-ripple 화면 개편 4라운드</title>
+<style>
+@font-face{font-family:"Pretendard Variable";src:url(fonts/PretendardVariable.woff2) format("woff2");font-weight:45 920;font-display:swap}
+:root{
+  --ui:"Pretendard Variable",Pretendard,"Malgun Gothic","Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",Consolas,"Cascadia Mono",monospace;
+  --bg:#f5f6f4;--panel:#fff;--sunk:#eef1ee;--fg:#17211e;--muted:#5f6d69;--line:#e1e6e2;--ctl:#77847f;
+  --accent:#0e6b5b;--bad:#9c2c1d;--warn:#946010;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#111715;--panel:#18201d;--sunk:#202a26;--fg:#e7eeeb;--muted:#97a5a0;--line:#2a3430;--ctl:#6b7974;
+  --accent:#4fc3ab;--bad:#ffa596;--warn:#e8b254;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.65 var(--ui);color:var(--fg);background:var(--bg)}
+.w{max-width:1120px;margin:0 auto;padding:40px 24px 72px}
+h1{font-size:28px;line-height:1.3;margin:0 0 8px;letter-spacing:-.015em}
+h2{font-size:20px;margin:44px 0 8px}
+h3{margin:0;font-size:18px}
+p{margin:0}
+.lead{color:var(--muted);max-width:50em}
+code{font:13px var(--mono);background:var(--sunk);padding:1px 5px;border-radius:3px}
+.probs{display:grid;gap:10px;margin:16px 0 0;padding:0;list-style:none}
+.probs li{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;display:grid;grid-template-columns:64px 1fr;gap:4px 12px}
+.probs .sev{font:600 13px var(--mono);color:var(--bad);grid-row:span 2}
+.probs .sev.p2{color:var(--warn)}
+.probs b{display:block}
+.probs .loc{font-size:13px;color:var(--muted)}
+.score{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.score div{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 16px;min-width:220px}
+.score b{font-size:22px;display:block;letter-spacing:-.02em}
+.score span{font-size:13px;color:var(--muted)}
+.shots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:16px}
+figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+figure img{display:block;width:100%;height:auto}
+figcaption{padding:8px 12px;font-size:13px;color:var(--muted)}
+.fix{margin:12px 0 0;padding-left:20px;max-width:56em}
+.fix li{margin:4px 0}
+.fix .ids{font:12px var(--mono);color:var(--muted)}
+.cards{display:grid;gap:20px;margin-top:16px}
+.c{background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)}
+.c .pics{display:grid;grid-template-columns:1fr;border-right:1px solid var(--line)}
+.c .pics img{display:block;width:100%;height:auto;border-bottom:1px solid var(--line)}
+.c .pics img:last-child{border-bottom:0}
+.c .txt{padding:20px 22px;display:flex;flex-direction:column;gap:12px}
+.c .one{color:var(--muted)}
+.c dl{margin:0;display:grid;grid-template-columns:4.2em 1fr;gap:6px 12px;font-size:14px}
+.c dt{color:var(--muted);font-weight:600}
+.c dd{margin:0}
+.c .go{margin-top:auto;display:flex;gap:8px;flex-wrap:wrap}
+.c .go a{font-size:14px;padding:6px 12px;border:1px solid var(--ctl);border-radius:6px;color:var(--fg);text-decoration:none}
+.c .go a:first-child{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.c .go a:hover{border-color:var(--accent)}
+.cmp{border-collapse:collapse;width:100%;background:var(--panel);font-size:14px;margin-top:12px}
+.cmp th,.cmp td{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
+.cmp thead th{background:var(--sunk)}
+.cmp tbody th{width:10em;color:var(--muted);font-weight:600}
+.note{color:var(--muted);font-size:13px;margin-top:12px;max-width:56em}
+a{color:var(--accent)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:860px){.shots,.c{grid-template-columns:1fr}.c .pics{border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+<main class="w">
+<h1>db-ripple 화면 개편 4라운드</h1>
+<p class="lead">Impeccable(4.13.1)로 지금 화면을 진단하고, 그 결과로 그린 시안 3종입니다. 세 시안 모두 2026-11-18에 확정한 <b>D안(테이블 단위 원인 트리)</b>을 가운데 주 목록으로 그대로 둡니다. 바꾸는 것은 원인 트리 둘레의 배치, 숫자 기준, 위계, 확인 상자입니다. 색·글꼴은 2026-11-23 리디자인(r3) 토큰을 그대로 쓰고 대비가 모자란 조합만 고쳤습니다.</p>
+<p class="note">시안은 모두 실측 시험 데이터(DM2 트리거 사슬 UPDATE, DM1 FK 연쇄 DELETE)로 그렸습니다. 각 시안 맨 위 검은 띠는 목업 전용 상태 전환기이고 제품 화면이 아닙니다. 주소 <code>#state=dm2|dm1|confirm&amp;theme=light|dark</code>로도 바꿀 수 있습니다.</p>
+
+<h2>지금 화면 진단</h2>
+<p class="lead">개발 서버 시험 데이터(<code>?fixture=dm2</code> 등)를 내장 브라우저 1440×900·1280×800, 밝은·어두운 테마로 봤습니다. 디자인 검토와 탐지기는 서로 결과를 보지 않는 두 에이전트가 따로 했고, 기술 감사는 세 번째 에이전트가 했습니다.</p>
+<div class="score">
+  <div><b>27 / 40</b><span>디자인 검토(닐슨 휴리스틱 10개) · 보통</span></div>
+  <div><b>15 / 20</b><span>기술 감사(접근성·성능·테마·반응형·구현) · 양호</span></div>
+  <div><b>경고 3건</b><span>탐지기(소스) · 실제 결함은 죽은 CSS 1건</span></div>
+</div>
+<ol class="probs">
+  <li><span class="sev">P1</span><b>원인 트리 다음에 볼 근거가 화면 밖에 있다.</b><span class="loc">아래 창 행 비교: 바뀐 값(OrderQty 1→2)이 처음 화면에서 안 보이고 바뀌지 않은 키 두 줄만 보임. 전파 그래프: [맞춤]을 눌러도 아래 노드가 잘림. 1280×800에서는 트리 테이블 줄이 1/4만 보이고, 보조 탭을 열면 0줄. (HomeView.vue 678–692, RowCompare.vue, PropagationGraph.vue 380)</span></li>
+  <li><span class="sev">P1</span><b>행 수가 세 가지 기준으로 단위 없이 나란히 나온다.</b><span class="loc">단계 칩 "직접 1행 → 트리거 5행"(발동 기준), 합계 줄 "순변경 4", 같은 줄 "행 변경 6"(행을 바꾼 묶음 수). 원칙 3 "숫자는 맞아떨어진다"와 어긋남. (FlowSteps.vue 47, TableTree.vue 111)</span></li>
+  <li><span class="sev">P1</span><b>드리프트 결과 제목이 반대로 읽힌다.</b><span class="loc">적용 상자 "적용 안 함 · 원본이 바뀜" 옆에 "원본은 바뀌지 않았습니다(롤백)". (ApplyPanel.vue 235)</span></li>
+  <li><span class="sev">P1</span><b>문제를 알리는 글자의 대비가 4.5:1에 못 미친다.</b><span class="loc">오류 칩·경고 띠 4.37:1(밝은), SQL 편집기 줄 번호 3.45~4.09:1(422 거부가 "2행"을 가리킴), 그래프 트리거 이름표 4.32:1(밝은), 어두운 테마 확정 단추 2.73:1. (main.css 52–53·443, SqlEditor.vue 57, RippleEdge.vue 106)</span></li>
+  <li><span class="sev p2">P2</span><b>가장 큰 글자가 "왜"가 아니라 "얼마나"다.</b><span class="loc">적용 상자 40px "4"와 유일한 진한 단추가 첫 시선을 가져가, 심사 시연에서 Data Compare 같은 화면으로 보일 수 있음. 원인 트리는 12~13px. (ApplyPanel.vue .big)</span></li>
+  <li><span class="sev p2">P2</span><b>확신도·색 표현이 화면마다 다르다.</b><span class="loc">트리는 모호·설명 안 됨을 한 모양으로 합침(발동 묶음은 4단계). 빨강이 삭제·직접 원인·오류를 함께 맡아 UPDATE의 직접 줄 막대가 삭제처럼 보임. "같은 행 2번"을 펼치면 경로가 1개. (TableTree.vue 23·69, PathLine.vue 3)</span></li>
+  <li><span class="sev p2">P2</span><b>원인 관계가 화면 낭독기에 전달되지 않는다.</b><span class="loc">트리 줄에 aria-level·aria-expanded가 없고 들여쓰기는 aria-hidden. 화살표 이동이 트리거 줄을 건너뜀. (TableTree.vue 85·145)</span></li>
+  <li><span class="sev p2">P2</span><b>확인 상자가 "왜"를 말하지 않는다.</b><span class="loc">테이블별 건수와 DB 이름 입력은 좋지만, 적용할 SQL·추론으로만 설명된 행·입력 일치 여부가 없고 초점이 입력란에 가지 않음. (ApplyPanel.vue 89·419–447)</span></li>
+</ol>
+<p class="note">그 밖: 결과·거부 문구 반복(커밋을 4번 말함), committed·SNAPSHOT_NETDIFF·(E13) 같은 내부 코드 노출, 도움말 팝오버 가로 넘침과 Esc로 안 닫힘, [샌드박스 새로 고침]이 확인 없이 시작, 기준선 만드는 동안 진행 표시 없음, AG Grid 전체 모듈 1.18 MB를 모든 경로에서 미리 받음. 디자인 검토 지적은 모두 44건(P1 5 · P2 18 · P3 21), 기술 감사 11건(P1 3 · P2 4 · P3 4)입니다. 잘된 점: 원인 트리의 선 모양 확신도, 7개 적용 조건과 네이티브 확인 상자, Tab 순서와 초점 표시, 모션 줄이기 처리.</p>
+<div class="shots">
+  <figure><img src="png/now-dm2-light.jpg" alt="지금 화면, DM2 밝은 테마" loading="lazy"><figcaption>지금 화면 · DM2 밝은 테마: 아래 창에 바뀐 값이 안 보이고, 칩(1행·5행)과 합계(4)가 다른 기준</figcaption></figure>
+  <figure><img src="png/now-dm2-dark.jpg" alt="지금 화면, DM2 어두운 테마" loading="lazy"><figcaption>지금 화면 · DM2 어두운 테마</figcaption></figure>
+</div>
+
+<h2>세 시안에 공통으로 넣은 고침</h2>
+<ul class="fix">
+  <li><b>원인 문장을 가장 크게.</b> "이 UPDATE는 4개 테이블에서 4행을 바꿉니다. 직접 1행, 나머지 3행은 트리거 iduSalesOrderDetail이 바꾼 것으로 추론"을 맨 위 20~22px로. <span class="ids">F23</span></li>
+  <li><b>숫자는 순변경 하나로.</b> 원인별 나눔(직접 1 + 트리거 3 = 4행)이 합계와 맞고, 발동 횟수는 [발동 묶음] 탭에서 뜻과 함께("발동 12번 · 행을 쓴 발동 6번 · 같은 행을 여러 번 셈"). <span class="ids">F3 F4</span></li>
+  <li><b>원인 레일.</b> └─ └┄ 글자 대신 선으로 들여쓰기를 그림: 실선 = 확실, 파선 = 추론, 색 = 원인(직접 회색 · FK 파랑 · 트리거 황색). 빨강은 삭제·파괴 동작에만. <span class="ids">F12 F13 F42</span></li>
+  <li><b>꼬리표를 사실대로.</b> "같은 행 2번" 대신 "발동 2번 · 경로 1", "같은 행 2번 · 경로 2"(경로마다 ×n). <span class="ids">F10 F11</span></li>
+  <li><b>값은 바뀐 열부터.</b> 키는 머리에 한 번, 바뀐 열만 보이고 "그대로인 열 n개"는 접음. <span class="ids">F1</span></li>
+  <li><b>확인 상자가 "왜"도 말한다.</b> SQL 원문, 테이블별 건수, "4행 중 3행은 추론" 원인 점검, 입력 일치 안내, 초점은 입력란, 어두운 테마 확정 단추는 진한 글자. <span class="ids">F6 F28 F29 F32</span></li>
+  <li><b>대비 4.5:1 이상</b>(두 테마, 세 상태, 렌더에서 실측), 글자 12px 이상, 트리는 <code>role="treegrid"</code>와 <code>aria-level</code>. [샌드박스 새로 고침…]은 테마 단추와 떨어뜨리고 한 번 더 묻는다고 표시. <span class="ids">F16 F17 F22 F36 F37, 감사 P1 3건</span></li>
+</ul>
+
+<h2>시안 3종</h2>
+<p class="lead">모두 같은 원인 트리를 쓰고, 근거(값)와 결정(적용)을 어디에 두는지가 다릅니다. 진단의 첫째 문제(근거가 화면 밖)를 세 가지 방법으로 풉니다.</p>
+<div class="cards">
+  <article class="c">
+    <div class="pics"><img src="png/a-dm2-light.jpg" alt="시안 A 검토대, DM2 밝은 테마" loading="lazy"><img src="png/a-confirm-light.jpg" alt="시안 A 확인 상자, 원인 점검" loading="lazy"></div>
+    <div class="txt">
+      <h3>A · 검토대</h3>
+      <p class="one">코드 리뷰의 "봤음" 표시처럼, 추론으로 설명된 테이블마다 값을 봤는지 표시하며 읽는다.</p>
+      <dl>
+        <dt>배치</dt><dd>왼쪽 원인 트리(전체 높이) + 오른쪽 검토 칸. 검토 칸 위는 고른 테이블의 경로와 바뀐 값, 아래는 "추론 3개 중 2개 확인"과 [원본에 적용…].</dd>
+        <dt>장점</dt><dd>원인 트리와 값이 둘 다 전체 높이라 아래 창 잘림이 사라짐. 추론(신규성의 핵심)을 확인하는 행동이 화면에 생겨 심사 시연에서 "왜"가 주인공이 됨. 확인 상자의 원인 점검과 바로 이어짐.</dd>
+        <dt>단점</dt><dd>"값 봄" 표시는 새 기능(서버 계약 변경 없음, 화면 상태만). 적용을 막지는 않아서 형식적으로 누를 수 있음. 오른쪽 칸 480px라 넓은 행(열 20개 이상 INSERT)은 세로로 김.</dd>
+      </dl>
+      <div class="go"><a href="a-review.html#state=dm2&amp;theme=light">열기</a><a href="a-review.html#state=dm2&amp;theme=dark">어두운 테마</a><a href="a-review.html#state=confirm&amp;theme=light">확인 상자</a><a href="a-review.html#state=dm1&amp;theme=light">DM1</a></div>
+    </div>
+  </article>
+  <article class="c">
+    <div class="pics"><img src="png/b-dm2-light.jpg" alt="시안 B, DM2 밝은 테마" loading="lazy"><img src="png/b-open-light.jpg" alt="시안 B, SalesOrderHeader 줄을 펼친 모습" loading="lazy"></div>
+    <div class="txt">
+      <h3>B · 원인 문장과 줄 안 펼침</h3>
+      <p class="one">아래 창을 없애고, 트리 줄에 바뀐 값 요약을 두고, 누르면 그 자리에서 펼친다. 결정은 맨 아래 띠.</p>
+      <dl>
+        <dt>배치</dt><dd>한 열. 원인 문장 → 원인 트리(열: 원인·막대·−≠+·확신도·바뀐 값 요약) → 줄을 누르면 경로와 값이 그 줄 아래 펼쳐짐. 맨 아래 고정 띠에 "원본에서 4행이 바뀝니다 · 조건 7/7 · [취소] [원본에 적용…]".</dd>
+        <dt>장점</dt><dd>펼치지 않아도 줄마다 "SubTotal 419.46 → 838.92 외 2"가 보여 한눈에 가장 많이 읽힘. 화면 나눔이 없어 1280에서도 단순. 읽은 뒤 맨 아래에서 결정하는 순서가 자연스러움.</dd>
+        <dt>단점</dt><dd>여러 줄을 펼치면 트리가 길어져 위아래로 오감(1440×900에서 하나를 펼치면 테이블 4줄 중 2줄, 1280×800에서는 1줄만 첫 화면에). 테이블이 수십 개인 결과(DM6)에서는 요약 열이 길어짐. 지금 구조(아래 창)에서 가장 많이 바뀜.</dd>
+      </dl>
+      <div class="go"><a href="b-inline.html#state=dm2&amp;theme=light">열기</a><a href="b-inline.html#state=dm2&amp;theme=dark">어두운 테마</a><a href="b-inline.html#state=dm2&amp;theme=light&amp;open=soh">펼친 모습</a><a href="b-inline.html#state=confirm&amp;theme=light">확인 상자</a></div>
+    </div>
+  </article>
+  <article class="c">
+    <div class="pics"><img src="png/c-dm2-light.jpg" alt="시안 C 3열 작업대, DM2 밝은 테마" loading="lazy"><img src="png/c-dm2-dark.jpg" alt="시안 C, DM2 어두운 테마" loading="lazy"></div>
+    <div class="txt">
+      <h3>C · 3열 작업대</h3>
+      <p class="one">쓰기 | 왜 | 무엇을 왼쪽에서 오른쪽으로. [적용]은 원본에서 다시 실행할 SQL 바로 아래에 붙는다.</p>
+      <dl>
+        <dt>배치</dt><dd>왼쪽 SQL 칸(편집기·문장별 결과·적용), 가운데 원인 문장과 트리, 오른쪽 행 비교·발동 묶음·전파 그래프 탭.</dd>
+        <dt>장점</dt><dd>세 칸 모두 전체 높이라 잘림이 없고, 편집기가 늘 보여 SQL을 고치며 다시 미리보기하기 쉬움. "적용 = 이 SQL을 원본에서 다시 실행"이라는 실제 동작과 위치가 맞음.</dd>
+        <dt>단점</dt><dd>세 칸이 폭을 나눠 1280에서 긴 테이블 이름이 잘림(SalesOrderHeaderSalesReason). 결정이 왼쪽 아래라 읽는 순서(왼→오른)의 끝이 아님. 편집기를 넓게 쓰려면 [넓게]로 칸을 바꿔야 함.</dd>
+      </dl>
+      <div class="go"><a href="c-workbench.html#state=dm2&amp;theme=light">열기</a><a href="c-workbench.html#state=dm2&amp;theme=dark">어두운 테마</a><a href="c-workbench.html#state=dm1&amp;theme=light">DM1</a><a href="c-workbench.html#state=confirm&amp;theme=light">확인 상자</a></div>
+    </div>
+  </article>
+</div>
+
+<div class="shots">
+  <figure><img src="png/a-dm2-dark.jpg" alt="시안 A, DM2 어두운 테마" loading="lazy"><figcaption>A · 어두운 테마</figcaption></figure>
+  <figure><img src="png/b-dm2-dark.jpg" alt="시안 B, DM2 어두운 테마" loading="lazy"><figcaption>B · 어두운 테마</figcaption></figure>
+</div>
+
+<h2>한눈에 비교</h2>
+<table class="cmp">
+  <thead><tr><th></th><th>A · 검토대</th><th>B · 줄 안 펼침</th><th>C · 3열 작업대</th></tr></thead>
+  <tbody>
+    <tr><th>값(근거) 위치</th><td>오른쪽 칸, 고른 테이블 하나</td><td>트리 줄 안, 여러 개 동시에</td><td>오른쪽 칸, 고른 테이블 하나</td></tr>
+    <tr><th>[적용] 위치</th><td>오른쪽 아래(값 다음)</td><td>맨 아래 고정 띠</td><td>왼쪽 아래(SQL 다음)</td></tr>
+    <tr><th>SQL 편집기</th><td>한 줄로 접힘, [SQL 펴기]</td><td>한 줄로 접힘, [SQL 펴기]</td><td>늘 보임</td></tr>
+    <tr><th>새로 생기는 것</th><td>"값 봄" 표시, 점검 진행</td><td>바뀐 값 요약 열</td><td>문장별 결과 상시 표시</td></tr>
+    <tr><th>지금 화면에서 바뀌는 양</th><td>중간(아래 창 → 오른쪽 칸)</td><td>큼(아래 창 없앰)</td><td>중간(편집기 → 왼쪽 칸)</td></tr>
+    <tr><th>1280×800</th><td>트리 4줄 모두 보임</td><td>펼치면 트리 1줄</td><td>긴 이름 잘림</td></tr>
+  </tbody>
+</table>
+
+<h2>이번 시안에 넣지 않은 것</h2>
+<ul class="fix">
+  <li><b>전파 그래프 자체.</b> 세 시안 모두 지금 그래프를 그대로 쓰고, [맞춤] 잘림과 이름표 대비만 고칩니다.</li>
+  <li><b>문구 고침</b>(배치와 무관해 어느 시안이든 같이 함): 드리프트 제목 "적용 안 함 · 원본 그대로(미리보기 뒤 대상 행이 바뀜)", 거부 화면은 "2행의 DROP TABLE을 지우면 1행 DELETE만 미리볼 수 있습니다"처럼 행동 문장을 먼저, 커밋 결과는 한 번만, 내부 코드(committed, SNAPSHOT_NETDIFF, E13)는 접기 안으로.</li>
+  <li><b>나머지 구조 후보 3개.</b> 좌우 분할(트리 | 값, 아래 창을 오른쪽으로만 옮김), 지금 화면 다듬기(실행 뒤 SQL 접힘 + 트리·아래 창 경계 끌기), 보고서형(테이블마다 절). Impeccable 구조 추첨에서 뽑히지 않았지만 원하면 그릴 수 있습니다.</li>
+  <li>dm6(5만 행)·rej·dm3·building 상태는 시안에 그리지 않았습니다.</li>
+</ul>
+<p class="note">만든 방법: Impeccable critique(디자인 검토와 탐지기를 서로 모르는 두 에이전트로), audit(세 번째 에이전트), 구조 후보 6개 중 3개를 Impeccable의 추첨(concept-seed, operate 모드)으로 고름. 시안 HTML은 탐지기 검사에서 참고 1건(빗금 패턴: 추가·삭제 행의 없는 쪽 표시라 의도된 것)만 나왔고, 대비는 세 시안 × 두 테마 × 세 상태를 렌더에서 재 모두 4.5:1 이상입니다.</p>
+</main>
+</body>
+</html>

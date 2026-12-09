@@ -73,6 +73,17 @@ export const usePreviewStore = defineStore('preview', () => {
   const drawerFocusTick = ref(0)
   /** 레일 표·탐색기에서 마우스를 올린 테이블 "스키마.테이블"(그래프가 그 노드를 강조한다). 없으면 null */
   const hoveredTable = ref<string | null>(null)
+  /**
+   * 추론으로 설명된 테이블 가운데 사용자가 "값을 확인했습니다"로 표시한 것(시안 A 검토대, 2026-12-09).
+   * 화면 상태일 뿐이다: 서버에 보내지 않고 [적용]을 막지도 않는다. 확인 상자의 원인 점검이 이것을 읽는다. 새 미리보기마다 비운다.
+   */
+  const reviewed = ref<ReadonlySet<string>>(new Set())
+  function setReviewed(table: string, on: boolean): void {
+    const next = new Set(reviewed.value)
+    if (on) next.add(table)
+    else next.delete(table)
+    reviewed.value = next
+  }
 
   // 적용·취소
   const applyResult = shallowRef<ApplyResult | null>(null)
@@ -168,6 +179,7 @@ export const usePreviewStore = defineStore('preview', () => {
     selectedFiringId.value = null
     selectedTable.value = null
     drawerOpen.value = false
+    reviewed.value = new Set()
   }
 
   /** 적용을 마친(또는 시도한) 결과를 닫고 다음 미리보기를 쓸 수 있게 비운다. 서버에는 아무것도 보내지 않는다. */
@@ -330,6 +342,8 @@ export const usePreviewStore = defineStore('preview', () => {
     drawerFocusTick,
     hoveredTable,
     setHoveredTable,
+    reviewed,
+    setReviewed,
     firingOrder,
     applyResult,
     applying,

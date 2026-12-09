@@ -105,6 +105,8 @@ const labelStyle = computed(() => ({
 }
 .tone-fires {
   --tone: var(--k-fires);
+  /* 선 색(--k-fires)은 흰 바탕 글자로 4.32:1이라 이름표 글자는 --warn */
+  --tone-text: var(--warn);
 }
 .tone-blocked {
   --tone: var(--k-blocked);
@@ -134,7 +136,7 @@ const labelStyle = computed(() => ({
   border-radius: 999px;
   border: 1.3px solid var(--tone);
   background: var(--panel);
-  color: var(--tone);
+  color: var(--tone-text, var(--tone));
   cursor: default;
   transition: opacity var(--m-out) var(--ease);
 }

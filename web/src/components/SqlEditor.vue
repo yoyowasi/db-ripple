@@ -54,9 +54,10 @@ const theme = EditorView.theme({
   // 합자를 끈다(JetBrains Mono의 <= != 등이 한 글자로 붙어 보이지 않게).
   '.cm-content': { fontFamily: 'var(--mono)', fontVariantLigatures: 'none', caretColor: 'var(--fg)', padding: '6px 0' },
   '.cm-scroller': { fontFamily: 'var(--mono)', fontVariantLigatures: 'none', lineHeight: '1.55' },
-  '.cm-gutters': { backgroundColor: 'var(--sunk)', color: 'var(--code-cm)', borderRight: '1px solid var(--line)' },
+  // 줄 번호는 거부 메시지("2행")가 가리키므로 본문 대비(4.5:1)를 지킨다(2026-12-09 진단: --code-cm은 3.5:1)
+  '.cm-gutters': { backgroundColor: 'var(--sunk)', color: 'var(--muted)', borderRight: '1px solid var(--line)' },
   '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--accent) 7%, transparent)' },
-  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--accent) 12%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--accent) 7%, transparent)', color: 'var(--fg)' },
   '.cm-selectionBackground, &.cm-focused .cm-selectionBackground': {
     backgroundColor: 'var(--sel) !important',
   },

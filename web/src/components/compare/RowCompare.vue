@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 좌우 행 비교(시안 3-compare): 고른 테이블의 최종 차이(net) 행을 "지금(원본)" | "적용 후"로 맞대 보인다.
-// 행은 서버 페이지로 읽는다(rows?view=net&table=). 수정 행은 키·바뀐 열만, 추가·삭제 행은 앞 12열만 먼저 보이고 [모두 보기]로 편다.
+// 행은 서버 페이지로 읽는다(rows?view=net&table=). 수정 행은 바뀐 열만(키는 행 머리 줄에 이미 있다), 추가·삭제 행은 앞 12열만 먼저 보이고 [모두 보기]로 편다.
+// 2026-12-09 진단 F1: 키 줄 두 개가 바뀐 값을 화면 밖으로 밀어내서 수정 행에서 키 줄을 뺐다.
 import { computed, ref, toRef, watch } from 'vue'
 import type { SchemaTable } from '../../api/types'
 import { useRowPage } from '../../composables/useRowPage'
@@ -74,7 +75,8 @@ function linesOf(r: GridRow): { shown: Line[]; hidden: number } {
   const keys = new Set(Object.keys(r.keyValues ?? {}))
   const all = columnsOf(r).map((col) => ({ col, key: keys.has(col), changed: r.changed.has(col) }))
   if (expanded.value.has(r.rowId)) return { shown: all, hidden: 0 }
-  const want = r.op === 'UPDATE' ? all.filter((l) => l.key || l.changed) : all.slice(0, FIRST)
+  const changed = all.filter((l) => l.changed)
+  const want = r.op === 'UPDATE' ? (changed.length ? changed : all.filter((l) => l.key)) : all.slice(0, FIRST)
   return { shown: want, hidden: all.length - want.length }
 }
 
@@ -117,7 +119,7 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
           <tr>
             <th scope="col"><span class="sr-only">바뀜</span></th>
             <th scope="col">열</th>
-            <th scope="col">지금 <small>원본 {{ originDb }}</small></th>
+            <th scope="col">지금 <small :title="`원본 ${originDb}`">원본 {{ originDb }}</small></th>
             <th scope="col" class="r">적용 후 <small>미리보기 결과</small></th>
           </tr>
         </thead>
@@ -174,7 +176,7 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
             <td></td>
             <td colspan="3">
               <template v-if="linesOf(r).hidden">
-                그 밖의 열 {{ linesOf(r).hidden }}개{{ r.op === 'UPDATE' ? '는 같음' : '' }} ·
+                {{ r.op === 'UPDATE' ? `그대로인 열 ${linesOf(r).hidden}개(키 포함)` : `그 밖의 열 ${linesOf(r).hidden}개` }} ·
               </template>
               <button type="button" class="linkbtn" @click="toggle(r.rowId)">{{ expanded.has(r.rowId) ? '접기' : '모두 보기' }}</button>
             </td>
@@ -206,11 +208,23 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   table-layout: fixed;
   font-size: 13px;
 }
+/* 오른쪽 칸(420~480px)에 놓이므로 열 이름 칸을 비율로 두어 값 칸이 숫자 중간에서 꺾이지 않게 한다 */
 .c-mk {
-  width: 30px;
+  width: 24px;
 }
 .c-nm {
-  width: 240px;
+  width: 38%;
+}
+/* 1360 이하(오른쪽 칸 420px)에서는 열 이름이 꺾이지 않게 조금 더 준다 */
+@media (max-width: 1360px) {
+  .c-nm {
+    width: 44%;
+  }
+  /* 아래 기본 규칙보다 앞에 있어 .rc로 우선순위를 올린다 */
+  .rc .cmp thead th {
+    padding-right: 8px;
+    padding-left: 8px;
+  }
 }
 .cmp thead th {
   position: sticky;
@@ -223,8 +237,13 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   font-size: 12px;
 }
 .cmp thead th small {
-  margin-left: 6px;
+  display: block;
+  overflow: hidden;
+  margin-left: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
+  font-size: 12px;
   font-weight: 400;
 }
 .cmp td,
@@ -272,10 +291,17 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   background: var(--add-bg);
   color: var(--add-fg);
 }
+/* 바뀐 칸: 원본(왼쪽)은 흐린 색 + 취소선, 적용 후(오른쪽)만 옅은 황색 바탕과 굵은 글자(시안 A) */
 .v.chg {
-  background: var(--chg-bg);
+  color: var(--muted);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+.v.r.chg {
+  background: color-mix(in srgb, var(--k-fires) 14%, transparent);
   color: var(--fg);
   font-weight: 700;
+  text-decoration: none;
 }
 .rec td {
   padding: 6px 12px;
@@ -312,7 +338,7 @@ const canNext = computed(() => !!page.value && offset.value + limit.value < page
   border: 1px solid var(--ctl);
   border-radius: 3px;
   color: var(--muted);
-  font: 500 11px / 1.5 var(--ui);
+  font: 500 12px / 1.5 var(--ui);
 }
 .tag.vol {
   border-color: transparent;

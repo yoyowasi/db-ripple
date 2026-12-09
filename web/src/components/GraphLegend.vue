@@ -169,6 +169,6 @@ const OP_TEXT = {
   background: var(--tone);
 }
 b[class^='tone-'] {
-  color: var(--tone);
+  color: var(--tone-text, var(--tone));
 }
 </style>

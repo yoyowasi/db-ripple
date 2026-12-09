@@ -4,8 +4,12 @@ import { mergeNetRows, splitTable } from '../components/rail/rowOps'
 import { RESIDUAL_CATEGORY_LABEL } from './format'
 import { CAUSE_LABEL, causeBreakdown, displayOrder } from './summary'
 
-/** 테이블의 행 있는 묶음들 확신도를 하나로: 모두 확실 · 모두 추론 · 섞임 · 모호/설명 안 됨 포함 */
-export type ConfLevel = 'certain' | 'inferred' | 'mixed' | 'other'
+/** 테이블의 행 있는 묶음들 확신도를 하나로: 모두 확실 · 모두 추론 · 섞임 · 모호 포함 · 설명 안 됨 포함.
+ *  2026-12-09: 모호와 설명 안 됨을 한 값('other')으로 합치던 것을 나눴다(발동 묶음 표와 같은 네 단계, 진단 F12). */
+export type ConfLevel = 'certain' | 'inferred' | 'mixed' | 'ambiguous' | 'unexplained'
+
+/** 원인 종류(레일·막대 색과 원인 문장의 묶음 단위): 문장·프로시저가 직접 · FK 연쇄 · 트리거 · 설명 안 됨 */
+export type CauseGroup = 'direct' | 'fk' | 'trigger' | 'unexplained'
 
 export interface CompareRow {
   table: string
@@ -32,7 +36,8 @@ export interface CompareRow {
 
 function confOf(list: readonly Confidence[]): ConfLevel {
   const s = new Set(list)
-  if (s.has('ambiguous') || s.has('unexplained')) return 'other'
+  if (s.has('unexplained')) return 'unexplained'
+  if (s.has('ambiguous')) return 'ambiguous'
   if (s.size === 1) return s.has('certain') ? 'certain' : 'inferred'
   return 'mixed'
 }
@@ -69,7 +74,7 @@ export function compareRows(p: PreviewResult): CompareRow[] {
         fks,
         firings: fs.length,
         firingRows: fs.reduce((a, f) => a + f.rowCount, 0),
-        conf: fs.length ? confOf(fs.map((f) => f.cause.confidence)) : 'other',
+        conf: fs.length ? confOf(fs.map((f) => f.cause.confidence)) : 'unexplained',
         keysOnly: fs.some((f) => f.imageMode === 'KEYS'),
       } satisfies CompareRow
     })
@@ -78,6 +83,25 @@ export function compareRows(p: PreviewResult): CompareRow[] {
 }
 
 const isTrig = (f: Firing) => f.cause.kind === 'TRIGGER' || f.cause.kind === 'INSTEAD_OF'
+
+/** 묶음 원인을 네 갈래로. 프로시저 본문의 직접 쓰기는 문장의 직접 쓰기와 같은 갈래다(EXEC 미리보기). */
+export function causeGroupOf(f: Firing | undefined): CauseGroup {
+  if (!f) return 'unexplained'
+  switch (f.cause.kind) {
+    case 'DIRECT':
+    case 'PROC_DIRECT':
+      return 'direct'
+    case 'FK_CASCADE':
+    case 'FK_SET_NULL':
+    case 'FK_SET_DEFAULT':
+      return 'fk'
+    case 'TRIGGER':
+    case 'INSTEAD_OF':
+      return 'trigger'
+    default:
+      return 'unexplained'
+  }
+}
 
 // ---- 테이블 단위 원인 트리(D안) ----
 
@@ -98,6 +122,12 @@ export type TableTreeItem =
       /** 이 테이블을 바꾼 행 있는 묶음 가운데 기준 묶음 밖의 수(같은 행을 다시 바꾼 원인) */
       others: number
       anchorId: string | null
+      /** 기준 묶음의 원인 갈래(레일·막대 색) */
+      group: CauseGroup
+      /** 트리거 줄 아래 놓인 테이블이면 그 트리거 이름(화면 읽기용 원인 문구) */
+      via: string | null
+      /** 문장에서 이 테이블까지 서로 다른 경로 수(tablePaths와 같은 기준) */
+      paths: number
     }
   | {
       kind: 'trigger'
@@ -173,7 +203,7 @@ export function tableTree(p: PreviewResult): TableTree {
   const seen = new Set<string>()
   let zeroShown = 0
 
-  function emitTable(t: string, level: number, underTrigger: boolean): void {
+  function emitTable(t: string, level: number, underTrigger: string | null): void {
     if (seen.has(t)) return
     seen.add(t)
     const a = anchors.get(t)
@@ -191,6 +221,9 @@ export function tableTree(p: PreviewResult): TableTree {
         cause: { text: label, title: desc, certain: false, conf: '설명 안 됨' },
         others: 0,
         anchorId: null,
+        group: 'unexplained',
+        via: null,
+        paths: 0,
       })
       return
     }
@@ -203,13 +236,16 @@ export function tableTree(p: PreviewResult): TableTree {
       cause: underTrigger ? null : { text: link.text, title: link.title, certain: link.certain, conf: link.conf },
       others: (fsBy.get(t)?.length ?? 1) - 1,
       anchorId: a.id,
+      group: causeGroupOf(a),
+      via: underTrigger,
+      paths: tablePathsCounted(p, t).length,
     })
     emitChildren(t, level + 1)
   }
 
   function emitChildren(key: string, level: number): void {
     const list = (kids.get(key) ?? []).slice().sort((x, y) => x.t.localeCompare(y.t))
-    for (const k of list.filter((k) => !k.via)) emitTable(k.t, level, false)
+    for (const k of list.filter((k) => !k.via)) emitTable(k.t, level, null)
     if (key.startsWith('st-')) return
     // 이 테이블의 행 있는 묶음이 부른 트리거: 자식 테이블의 트리거 + 그래프 trigger 노드(관측 안 됨 포함) + 0행 쓰기만 한 트리거
     const ids = new Set((fsBy.get(key) ?? []).map((f) => f.id))
@@ -235,7 +271,7 @@ export function tableTree(p: PreviewResult): TableTree {
       const zero = zeroBy.get(nm) ?? 0
       zeroShown += zero
       out.push({ kind: 'trigger', key: `${key}>${nm}`, level, name: nm, observed, zero, noRows: under.length === 0, selfRows: selfBy.get(nm) ?? 0 })
-      for (const k of under) emitTable(k.t, level + 1, true)
+      for (const k of under) emitTable(k.t, level + 1, nm)
     }
   }
 
@@ -250,7 +286,7 @@ export function tableTree(p: PreviewResult): TableTree {
     })
     emitChildren(`st-${s.index}`, 1)
   }
-  for (const r of rows) if (!seen.has(r.table)) emitTable(r.table, 1, false) // 닿지 않은 테이블도 빠뜨리지 않는다
+  for (const r of rows) if (!seen.has(r.table)) emitTable(r.table, 1, null) // 닿지 않은 테이블도 빠뜨리지 않는다
   const zeroAll = p.firings.filter((f) => f.rowCount === 0).length
   const rowIds = new Set([...fsBy.values()].flat().map((f) => f.id))
   const triggersElsewhere = [...new Set(trigNodes.filter((n) => !n.parentFiringId || !rowIds.has(n.parentFiringId)).map((n) => n.trigger))].sort()
@@ -262,8 +298,8 @@ export function tableTree(p: PreviewResult): TableTree {
 export type PathItem =
   | { type: 'stmt'; text: string; title: string }
   | { type: 'table'; text: string; title: string; here: boolean }
-  /** conf: 확신도 글자(확실 · 추론 · 모호 · 설명 안 됨) */
-  | { type: 'link'; text: string; title: string; certain: boolean; conf: string }
+  /** conf: 확신도 글자(확실 · 추론 · 모호 · 설명 안 됨), group: 원인 갈래(경로 알약 색) */
+  | { type: 'link'; text: string; title: string; certain: boolean; conf: string; group: CauseGroup }
 
 /** "Sales.iduSalesOrderDetail" → "iduSalesOrderDetail"(전체 이름은 title로) */
 function shortName(qualified: string): string {
@@ -276,16 +312,17 @@ function linkOf(f: Firing): Extract<PathItem, { type: 'link' }> {
   const c = f.cause
   const certain = c.confidence === 'certain'
   const conf = CONF_LABEL[c.confidence]
+  const group = causeGroupOf(f)
   if (c.kind === 'TRIGGER' || c.kind === 'INSTEAD_OF') {
     const names = c.triggerCandidates
     const text = names.length ? `${c.kind === 'INSTEAD_OF' ? 'INSTEAD OF ' : ''}트리거 ${names.map(shortName).join(', ')}` : CAUSE_LABEL[c.kind]
-    return { type: 'link', text, title: `${CAUSE_LABEL[c.kind]} ${names.join(', ')} · ${conf}`, certain, conf }
+    return { type: 'link', text, title: `${CAUSE_LABEL[c.kind]} ${names.join(', ')} · ${conf}`, certain, conf, group }
   }
   if (c.foreignKey) {
     const fk = c.foreignKey
-    return { type: 'link', text: CAUSE_LABEL[c.kind], title: `${fk.name} · ${fk.action} · 일치 ${fk.matchedRows}행 · ${conf}`, certain, conf }
+    return { type: 'link', text: CAUSE_LABEL[c.kind], title: `${fk.name} · ${fk.action} · 일치 ${fk.matchedRows}행 · ${conf}`, certain, conf, group }
   }
-  return { type: 'link', text: CAUSE_LABEL[c.kind], title: `${CAUSE_LABEL[c.kind]} · ${conf}`, certain, conf }
+  return { type: 'link', text: CAUSE_LABEL[c.kind], title: `${CAUSE_LABEL[c.kind]} · ${conf}`, certain, conf, group }
 }
 
 /**
@@ -293,13 +330,18 @@ function linkOf(f: Firing): Extract<PathItem, { type: 'link' }> {
  * 순서는 표시 순번(관측 순서) 순이며 실행 순서를 뜻하지 않는다.
  */
 export function tablePaths(p: PreviewResult, table: string): PathItem[][] {
+  return tablePathsCounted(p, table).map((x) => x.items)
+}
+
+/** tablePaths와 같고, 합친 경로마다 그 경로로 온 묶음 수(count)를 붙인다. "같은 행 2번"을 펼쳤는데 경로가 하나뿐이면 ×2로 보이게(진단 F10). */
+export function tablePathsCounted(p: PreviewResult, table: string): { items: PathItem[]; count: number }[] {
   const byId = new Map(p.firings.map((f) => [f.id, f]))
   const order = displayOrder(p.firings)
   const mine = p.firings
     .filter((f) => f.table === table && f.rowCount > 0)
     .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0))
-  const out: PathItem[][] = []
-  const seen = new Set<string>()
+  const out: { items: PathItem[]; count: number }[] = []
+  const seen = new Map<string, { items: PathItem[]; count: number }>()
   for (const f of mine) {
     const chain: Firing[] = [f]
     const visited = new Set([f.id])
@@ -318,9 +360,49 @@ export function tablePaths(p: PreviewResult, table: string): PathItem[][] {
       items.push({ type: 'table', text: here ? '이 테이블' : shortName(c.table), title: c.table, here })
     })
     const key = items.map((x) => `${x.type}:${x.text}`).join('|')
-    if (seen.has(key)) continue
-    seen.add(key)
-    out.push(items)
+    const hit = seen.get(key)
+    if (hit) {
+      hit.count++
+      continue
+    }
+    const entry = { items, count: 1 }
+    seen.set(key, entry)
+    out.push(entry)
   }
   return out
+}
+
+// ---- 원인 문장(결과 맨 위) ----
+
+export interface CauseMixPart {
+  group: CauseGroup
+  /** 순변경 행 수(트리 숫자 열과 같은 기준이라 합 = 합계) */
+  rows: number
+  conf: ConfLevel
+  /** 트리거 갈래면 행을 바꾼 트리거 이름(중복 없이) */
+  triggers: string[]
+}
+
+/** 트리의 테이블 줄을 원인 갈래별로 모은다. 숫자는 순변경이라 갈래 합 = 합계(발동 기준 숫자를 섞지 않는다, 진단 F3·F4). */
+export function causeMix(tree: TableTree, p: PreviewResult): CauseMixPart[] {
+  const byId = new Map(p.firings.map((f) => [f.id, f]))
+  const order: CauseGroup[] = ['direct', 'fk', 'trigger', 'unexplained']
+  const acc = new Map<CauseGroup, { rows: number; confs: ConfLevel[]; triggers: Set<string> }>()
+  for (const it of tree.items) {
+    if (it.kind !== 'table') continue
+    const g = acc.get(it.group) ?? { rows: 0, confs: [], triggers: new Set<string>() }
+    g.rows += it.row.total
+    g.confs.push(it.row.conf)
+    const a = it.anchorId ? byId.get(it.anchorId) : undefined
+    if (it.group === 'trigger' && a) for (const t of a.cause.triggerCandidates.slice(0, 1)) g.triggers.add(t)
+    acc.set(it.group, g)
+  }
+  return order
+    .filter((k) => acc.has(k))
+    .map((k) => {
+      const g = acc.get(k)!
+      const s = new Set(g.confs)
+      const conf: ConfLevel = s.has('unexplained') ? 'unexplained' : s.has('ambiguous') ? 'ambiguous' : s.size === 1 ? [...s][0] : 'mixed'
+      return { group: k, rows: g.rows, conf, triggers: [...g.triggers] }
+    })
 }

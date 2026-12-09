@@ -1,7 +1,8 @@
 <script setup lang="ts">
-// 비교 화면(목업 docs/mockups/r2/3-compare.html, 2026-11-18 확정).
-// 위: SQL 띠 | 적용 상자. 가운데: 바뀌는 테이블 비교표(합계 줄이 판정). 아래: 고른 테이블의 경로 한 줄 + 좌우 행 비교.
-// 아래 창의 보조 보기로 발동 묶음(DiffGrid)과 전파 그래프(PropagationGraph)를 남긴다(기능을 잃지 않게).
+// 홈 화면. 원인 트리(D안, 2026-11-18 확정)를 주인공으로 둔 시안 A 검토대(docs/mockups/r4/a-review.html, 2026-12-09 선택).
+// 위: SQL 띠(미리보기가 나오면 한 줄로 접힘). 아래 두 칸: 왼쪽 = 원인 문장 + [원인 트리 | 발동 묶음 | 전파 그래프],
+// 오른쪽 = 고른 테이블의 경로와 행 비교(바뀐 열부터) + "값을 확인했습니다" 표시, 그 아래 적용 칸(ApplyPanel).
+// 세로 3단(편집기·트리·아래 창)이 근거를 화면 밖으로 밀어내던 문제(진단 F1·F2·F7)를 두 칸 전체 높이로 푼다.
 // 같은 사실은 한 곳에서만: 거부는 결과 자리의 거부 칸 하나, 적용 결과는 결과 자리의 대조표 하나.
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import type { ApplyStatus, PreviewStatus } from '../api/types'
@@ -15,7 +16,8 @@ import ProblemBanner from '../components/ProblemBanner.vue'
 import PropagationGraph from '../components/PropagationGraph.vue'
 import SandboxBar from '../components/SandboxBar.vue'
 import SqlEditor from '../components/SqlEditor.vue'
-import FlowSteps from '../components/compare/FlowSteps.vue'
+import CauseLede from '../components/compare/CauseLede.vue'
+import PathLine from '../components/compare/PathLine.vue'
 import TableTree from '../components/compare/TableTree.vue'
 import PreviewInfo from '../components/compare/PreviewInfo.vue'
 import RowCompare from '../components/compare/RowCompare.vue'
@@ -198,11 +200,32 @@ const curName = computed(() => (curTable.value ? splitTable(curTable.value) : nu
 const schemaTable = computed(() => (curTable.value ? sandbox.findTable(curTable.value) : undefined))
 const headline = computed(() => previewHeadline(store.preview))
 
+// 'compare' 탭은 원인 트리다(행 비교는 오른쪽 칸에 늘 있다). 탭 id는 저장소 값과 맞추려고 그대로 둔다.
 const TABS: { id: ResultTab; label: string }[] = [
-  { id: 'compare', label: '행 비교' },
+  { id: 'compare', label: '원인 트리' },
   { id: 'rows', label: '발동 묶음' },
   { id: 'graph', label: '전파 그래프' },
 ]
+const firingCount = computed(() => store.preview?.firings.length ?? 0)
+const writingCount = computed(() => store.preview?.firings.filter((f) => f.rowCount > 0).length ?? 0)
+
+/** 오른쪽 칸 머리: "수정 1행", 섞이면 "수정 2 · 추가 1" */
+const curOps = computed(() => {
+  const r = curRow.value
+  if (!r) return ''
+  const parts: [number, string][] = [
+    [r.deleted, '삭제'],
+    [r.updated, '수정'],
+    [r.inserted, '추가'],
+  ]
+  const nz = parts.filter(([v]) => v > 0)
+  return nz.length === 1 ? `${nz[0][1]} ${formatCount(nz[0][0])}행` : nz.map(([v, l]) => `${l} ${formatCount(v)}`).join(' · ')
+})
+const CONF_TEXT: Record<string, string> = { certain: '확실', inferred: '추론', mixed: '확실·추론', ambiguous: '모호', unexplained: '설명 안 됨' }
+const curNeedsReview = computed(() => !!curRow.value && curRow.value.conf !== 'certain')
+function onReviewed(e: Event): void {
+  if (curTable.value) store.setReviewed(curTable.value, (e.target as HTMLInputElement).checked)
+}
 function onTabKey(e: KeyboardEvent): void {
   const i = TABS.findIndex((t) => t.id === store.resultTab)
   let next: number | null = null
@@ -227,13 +250,20 @@ function pickTable(t: string): void {
   else store.selectTable(t)
 }
 
-// 새 미리보기가 오면 아래 창은 행 비교부터 보인다.
+// 새 미리보기가 오면 원인 트리부터 보이고, SQL 띠는 한 줄로 접어 두 칸에 높이를 준다(다시 펴려면 SQL 줄을 누른다).
 watch(
   () => store.preview?.previewId,
   (id) => {
-    if (id) store.setResultTab('compare')
+    if (!id) return
+    store.setResultTab('compare')
+    editorCollapsed.value = true
   },
 )
+const sqlOneLine = computed(() => store.sql.replace(/\s+/g, ' ').trim())
+function expandEditor(): void {
+  editorCollapsed.value = false
+  void nextTick(() => editor.value?.focusAt(1, 1))
+}
 
 /** 결과가 없을 때 안내 */
 const emptyState = computed(() => {
@@ -255,51 +285,53 @@ const emptyState = computed(() => {
     <SandboxBar />
     <ProblemBanner v-if="sandbox.noSession" :error="sandbox.noSession" title="이 창에서는 쓸 수 없습니다." class="nos" />
     <main id="main" class="body" tabindex="-1">
-      <div class="band">
-        <section class="box sqlbox" aria-labelledby="h-ed">
-          <h2 id="h-ed" class="sr-only">SQL 편집기</h2>
-          <div class="bar">
-            <button type="button" class="tgl" :aria-expanded="!editorCollapsed" aria-controls="ed-body" @click="editorCollapsed = !editorCollapsed">
-              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path :d="editorCollapsed ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'" /></svg>
-              SQL
-            </button>
-            <button
-              type="button"
-              class="btn btn-sm btn-ink"
-              :aria-disabled="runDisabled"
-              :aria-describedby="runBlockedReason ? 'run-why' : undefined"
-              aria-keyshortcuts="Control+Enter"
-              @click="run"
-            >
-              {{ runLabel }} <span class="kb" aria-hidden="true">Ctrl+Enter</span>
-            </button>
-            <!-- 거부 칸이 이유를 말할 때는 같은 문장을 화면에 두 번 쓰지 않는다(화면 읽기 프로그램용으로만 남김) -->
-            <span v-if="runBlockedReason" id="run-why" class="hint why" :class="{ 'sr-only': whyHidden }">{{ runBlockedReason }}</span>
-            <span class="sp"></span>
-            <label class="cap">
-              이미지 상한
-              <input
-                type="number"
-                min="1"
-                :max="MAX_IMAGE_CAP"
-                step="1"
-                placeholder="기본"
-                :value="store.imageCap ?? ''"
-                :disabled="store.running || store.applying"
-                aria-describedby="cap-desc"
-                @input="onImageCap"
-              />
-              <span id="cap-desc" class="sr-only">행 이미지 수집 상한. 비우면 서버 기본값을 씁니다.</span>
-            </label>
-            <details v-if="store.preview && !store.running" ref="pinfoEl" class="pinfo" @keydown="onPinfoEsc">
-              <summary>
-                <span role="status">{{ runMeta }}</span>
-                <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
-              </summary>
-              <div class="pop"><PreviewInfo :preview="store.preview" :consumed="store.consumed" /></div>
-            </details>
-            <span v-else class="hint meta"><span role="status">{{ runMeta }}</span></span>
-          </div>
+      <section class="box sqlbox" aria-labelledby="h-ed">
+        <h2 id="h-ed" class="sr-only">SQL 편집기</h2>
+        <div class="bar">
+          <button type="button" class="tgl" :aria-expanded="!editorCollapsed" aria-controls="ed-body" @click="editorCollapsed = !editorCollapsed">
+            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path :d="editorCollapsed ? 'M6 4l4 4-4 4' : 'M4 6l4 4 4-4'" /></svg>
+            SQL
+          </button>
+          <!-- 접혀 있으면 SQL 한 줄을 보이고, 누르면 펴서 편집기로 초점을 옮긴다 -->
+          <button v-if="editorCollapsed && sqlOneLine" type="button" class="oneline" title="SQL 펴기" @click="expandEditor">{{ sqlOneLine }}</button>
+          <span v-else class="sp"></span>
+          <!-- 거부 칸이 이유를 말할 때는 같은 문장을 화면에 두 번 쓰지 않는다(화면 읽기 프로그램용으로만 남김) -->
+          <span v-if="runBlockedReason" id="run-why" class="hint why" :class="{ 'sr-only': whyHidden }">{{ runBlockedReason }}</span>
+          <label v-if="!editorCollapsed" class="cap">
+            이미지 상한
+            <input
+              type="number"
+              min="1"
+              :max="MAX_IMAGE_CAP"
+              step="1"
+              placeholder="기본"
+              :value="store.imageCap ?? ''"
+              :disabled="store.running || store.applying"
+              aria-describedby="cap-desc"
+              @input="onImageCap"
+            />
+            <span id="cap-desc" class="sr-only">행 이미지 수집 상한. 비우면 서버 기본값을 씁니다.</span>
+          </label>
+          <details v-if="store.preview && !store.running" ref="pinfoEl" class="pinfo" @keydown="onPinfoEsc">
+            <summary>
+              <span role="status">{{ runMeta }}</span>
+              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4" /></svg>
+            </summary>
+            <div class="pop"><PreviewInfo :preview="store.preview" :consumed="store.consumed" /></div>
+          </details>
+          <span v-else class="hint meta"><span role="status">{{ runMeta }}</span></span>
+          <button
+            type="button"
+            class="btn btn-sm"
+            :class="store.preview ? '' : 'btn-ink'"
+            :aria-disabled="runDisabled"
+            :aria-describedby="runBlockedReason ? 'run-why' : undefined"
+            aria-keyshortcuts="Control+Enter"
+            @click="run"
+          >
+            {{ runLabel }} <span class="kb" aria-hidden="true">Ctrl+Enter</span>
+          </button>
+        </div>
           <div v-show="!editorCollapsed" id="ed-body" class="ed-body" :style="{ height: `${ySplit.size.value}px` }">
             <SqlEditor
               ref="editor"
@@ -323,11 +355,7 @@ const emptyState = computed(() => {
             <ProblemBanner v-if="store.analyzeError" :error="store.analyzeError" title="분석하지 못했습니다." class="note" />
             <DiagnosticList v-else :items="store.diagnostics" />
           </div>
-        </section>
-        <aside class="box applybox" aria-label="원본에 적용">
-          <ApplyPanel />
-        </aside>
-      </div>
+      </section>
 
       <div v-if="hasNotes" class="notes">
         <ProblemBanner v-if="showRunError && store.runError" :error="store.runError" :title="runErrorTitle" />
@@ -378,67 +406,46 @@ const emptyState = computed(() => {
         </template>
       </div>
 
-      <section class="box result" aria-labelledby="h-res" :aria-busy="store.running">
-        <h2 id="h-res" class="sr-only">결과</h2>
-        <p class="sr-only" role="status">{{ store.preview ? headline : '' }}</p>
+      <div class="work">
+        <section class="box result" aria-labelledby="h-res" :aria-busy="store.running">
+          <h2 id="h-res" class="sr-only">결과</h2>
+          <p class="sr-only" role="status">{{ store.preview ? headline : '' }}</p>
 
-        <!-- 1) 적용 결과: 같은 자리를 "미리보기 → 실제" 대조표로 바꾼다 -->
-        <div v-if="attempted && store.applyResult && store.preview" class="appres">
-          <ApplyResultView :result="store.applyResult" :preview="store.preview" />
-        </div>
+          <!-- 1) 적용 결과: 같은 자리를 "미리보기 → 실제" 대조표로 바꾼다 -->
+          <div v-if="attempted && store.applyResult && store.preview" class="appres">
+            <ApplyResultView :result="store.applyResult" :preview="store.preview" />
+          </div>
 
-        <!-- 2) 미리보기: 테이블 단위 원인 트리(D안, 2026-11-18 확정) + 아래 창. 원인 경로는 트리가 보이므로 아래 창은 행만 -->
-        <template v-else-if="store.preview">
-          <div class="flowbar"><FlowSteps :key="store.preview.previewId" :preview="store.preview" /></div>
-          <TableTree
-            class="ctable"
-            :class="{ short: store.resultTab !== 'compare' }"
-            :preview="store.preview"
-            :selected="curTable"
-            @select="pickTable"
-          />
-          <div class="pane">
-            <div class="phead">
-              <div class="ptitle">
-                <h3 v-if="curName">
-                  <span class="sc">{{ curName.schema }}.</span>{{ curName.name }}
-                  <small v-if="curRow && curRow.firingRows > curRow.total">
-                    묶음 {{ curRow.firings }}개가 같은 행을 바꿔 순변경은 {{ formatCount(curRow.total) }}행
-                  </small>
-                </h3>
-                <h3 v-else>바뀐 행 없음</h3>
-              </div>
-              <div class="tablist" role="tablist" aria-label="아래 창 보기" @keydown="onTabKey">
-                <button
-                  v-for="t in TABS"
-                  :id="`res-tab-${t.id}`"
-                  :key="t.id"
-                  type="button"
-                  role="tab"
-                  :aria-selected="store.resultTab === t.id"
-                  :aria-controls="store.resultTab === t.id ? `res-panel-${t.id}` : undefined"
-                  :tabindex="store.resultTab === t.id ? 0 : -1"
-                  @click="store.setResultTab(t.id)"
-                >
-                  {{ t.label }}
-                </button>
-              </div>
+          <!-- 2) 미리보기: 원인 문장 + 원인 트리(D안) / 발동 묶음 / 전파 그래프 -->
+          <template v-else-if="store.preview">
+            <div class="lhead">
+              <CauseLede :key="store.preview.previewId" :preview="store.preview" />
             </div>
-            <div class="pbody">
+            <div class="tablist ltabs" role="tablist" aria-label="결과 보기" @keydown="onTabKey">
+              <button
+                v-for="t in TABS"
+                :id="`res-tab-${t.id}`"
+                :key="t.id"
+                type="button"
+                role="tab"
+                :aria-selected="store.resultTab === t.id"
+                :aria-controls="store.resultTab === t.id ? `res-panel-${t.id}` : undefined"
+                :tabindex="store.resultTab === t.id ? 0 : -1"
+                @click="store.setResultTab(t.id)"
+              >
+                {{ t.label }}<span v-if="t.id === 'rows'" class="ct">{{ formatCount(firingCount) }}</span>
+              </button>
+            </div>
+            <div class="lbody">
               <div v-if="store.resultTab === 'compare'" id="res-panel-compare" class="panel" role="tabpanel" aria-labelledby="res-tab-compare">
-                <!-- key: 테이블이 바뀌면 새로 만든다(서버에서 지워진 뒤 이전 테이블의 행이 새 이름 밑에 남지 않게) -->
-                <RowCompare
-                  v-if="curTable"
-                  :key="curTable"
-                  :preview-id="store.preview.previewId"
-                  :table="curTable"
-                  :consumed="store.consumed"
-                  :schema-table="schemaTable"
-                  :origin-db="store.preview.baseline.originDb"
-                />
-                <p v-else class="hint pad">바뀐 행이 없습니다. 문장과 트리거의 흐름은 [전파 그래프]에서 볼 수 있습니다.</p>
+                <TableTree :preview="store.preview" :selected="curTable" :reviewed="store.reviewed" @select="pickTable" />
               </div>
               <div v-else-if="store.resultTab === 'rows'" id="res-panel-rows" class="panel pad" role="tabpanel" aria-labelledby="res-tab-rows">
+                <!-- 발동 기준 숫자는 여기에서만, 뜻과 함께(진단 F3·F4·F16) -->
+                <p class="fexp">
+                  <b>발동</b>은 문장·FK 연쇄·트리거가 한 번 실행된 단위입니다. 이 미리보기에서 <b>{{ formatCount(firingCount) }}번</b> 발동했고 그중
+                  <b>{{ formatCount(writingCount) }}번</b>이 행을 썼습니다. 같은 행을 여러 번 쓰면 여러 번 세므로 행 수의 합은 순변경 합계와 다를 수 있습니다.
+                </p>
                 <DiffGrid
                   :preview="store.preview"
                   :selected-firing-id="store.selectedFiringId"
@@ -468,26 +475,59 @@ const emptyState = computed(() => {
                 </aside>
               </div>
             </div>
+          </template>
+
+          <!-- 3) 거부: 사실을 한 곳에서, 고칠 위치와 함께 -->
+          <div v-else-if="rejectView" class="reject" role="alert">
+            <h3 v-if="firstError">
+              <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" /><path d="M4 12L12 4" /></svg>
+              {{ firstError.span.startLine }}행 · {{ firstError.ruleId }} — 실행하지 않았습니다
+            </h3>
+            <p v-if="firstError" class="msg">{{ firstError.message }}</p>
+            <DiagnosticList :items="store.diagnostics" :statements="store.analysis?.statements" />
+            <button v-if="firstError" type="button" class="btn btn-sm" @click="gotoError">{{ firstError.span.startLine }}행으로 이동</button>
           </div>
-        </template>
 
-        <!-- 3) 거부: 사실을 한 곳에서, 고칠 위치와 함께 -->
-        <div v-else-if="rejectView" class="reject" role="alert">
-          <h3 v-if="firstError">
-            <svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="5.8" /><path d="M4 12L12 4" /></svg>
-            {{ firstError.span.startLine }}행 · {{ firstError.ruleId }} — 실행하지 않았습니다
-          </h3>
-          <p v-if="firstError" class="msg">{{ firstError.message }}</p>
-          <DiagnosticList :items="store.diagnostics" :statements="store.analysis?.statements" />
-          <button v-if="firstError" type="button" class="btn btn-sm" @click="gotoError">{{ firstError.span.startLine }}행으로 이동</button>
-        </div>
+          <!-- 4) 아직 결과 없음 -->
+          <div v-else class="empty">
+            <h3>{{ emptyState.title }}<template v-if="store.running"> · {{ elapsed }}</template></h3>
+            <p>{{ emptyState.body }}</p>
+          </div>
+        </section>
 
-        <!-- 4) 아직 결과 없음 -->
-        <div v-else class="empty">
-          <h3>{{ emptyState.title }}<template v-if="store.running"> · {{ elapsed }}</template></h3>
-          <p>{{ emptyState.body }}</p>
-        </div>
-      </section>
+        <aside class="box review" aria-label="고른 테이블과 원본 적용">
+          <div v-if="store.preview && !attempted" class="rbody">
+            <template v-if="curTable && curName">
+              <div class="rhead">
+                <h3><span class="sc">{{ curName.schema }}.</span>{{ curName.name }}</h3>
+                <span v-if="curOps" class="opc">{{ curOps }}</span>
+                <span v-if="curRow" class="cfx">{{ CONF_TEXT[curRow.conf] }}</span>
+              </div>
+              <p v-if="curRow && curRow.firingRows > curRow.total" class="rnote">
+                발동 {{ curRow.firings }}번이 같은 행을 바꿔 순변경은 {{ formatCount(curRow.total) }}행입니다.
+              </p>
+              <PathLine :preview="store.preview" :table="curTable" />
+              <!-- key: 테이블이 바뀌면 새로 만든다(서버에서 지워진 뒤 이전 테이블의 행이 새 이름 밑에 남지 않게) -->
+              <RowCompare
+                :key="curTable"
+                :preview-id="store.preview.previewId"
+                :table="curTable"
+                :consumed="store.consumed"
+                :schema-table="schemaTable"
+                :origin-db="store.preview.baseline.originDb"
+              />
+              <label v-if="curNeedsReview" class="mark">
+                <input type="checkbox" :checked="store.reviewed.has(curTable)" @change="onReviewed" />
+                <span>값을 확인했습니다</span>
+                <span class="muted">추론으로 설명된 테이블 · 적용 전 확인 상자에서 다시 보입니다</span>
+              </label>
+            </template>
+            <p v-else class="hint">바뀐 행이 없습니다. 문장과 트리거의 흐름은 왼쪽 [전파 그래프]에서 볼 수 있습니다.</p>
+          </div>
+          <p v-else-if="!store.preview" class="rbody hint">미리보기를 실행하면 고른 테이블의 원인 경로와 바뀐 값이 여기에 나옵니다.</p>
+          <div class="decide"><ApplyPanel @pick="pickTable" /></div>
+        </aside>
+      </div>
       <component :is="FixtureNote" v-if="FixtureNote" />
     </main>
   </div>
@@ -520,17 +560,30 @@ const emptyState = computed(() => {
   background: var(--panel);
 }
 
-/* 위: SQL 띠 | 적용 상자 */
-.band {
-  flex: none;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 12px;
-  align-items: start;
-}
+/* 위: SQL 띠(미리보기가 나오면 한 줄로 접힘) */
 .sqlbox {
+  flex: none;
   display: flex;
   flex-direction: column;
+}
+.oneline {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 6px;
+  border: 1px solid transparent;
+  border-radius: var(--r);
+  background: none;
+  color: var(--fg);
+  font: 13px var(--mono);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+}
+.oneline:hover {
+  border-color: var(--line);
+  background: var(--sunk);
 }
 .bar {
   display: flex;
@@ -647,9 +700,6 @@ const emptyState = computed(() => {
 .diag-line :deep(.empty) {
   margin: 6px 10px;
 }
-.applybox {
-  overflow: hidden;
-}
 
 /* 알림 */
 .notes {
@@ -662,65 +712,35 @@ const emptyState = computed(() => {
   overscroll-behavior: contain;
 }
 
-/* 결과 */
-.result {
+/* 아래 두 칸: 왼쪽 결과(원인) | 오른쪽 검토(값 → 적용) */
+.work {
   flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 480px;
+  gap: 12px;
+}
+.result {
   min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
-.flowbar {
+.lhead {
   flex: none;
-  padding: 12px 14px;
-  border-bottom: 1px solid var(--line);
+  padding: 18px 20px 14px;
 }
-.ctable {
-  flex: 0 1 auto;
-  max-height: 62%;
-  border-bottom: 1px solid var(--line);
-}
-/* 보조 보기(발동 묶음·전파 그래프)는 넓은 자리가 필요해 비교표를 줄인다(표 안에서 스크롤) */
-.ctable.short {
-  max-height: 26%;
-}
-.pane {
-  flex: 1;
-  min-height: 180px;
-  display: flex;
-  flex-direction: column;
-}
-.phead {
+.ltabs {
   flex: none;
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 16px;
-  padding: 10px 14px 8px;
+  padding: 0 14px;
   border-bottom: 1px solid var(--line);
 }
-.ptitle {
-  display: grid;
-  gap: 6px;
-  min-width: 0;
-}
-.ptitle h3 {
-  font: 700 16px / 1.3 var(--ui);
-  letter-spacing: -0.01em;
-}
-.ptitle h3 .sc {
+.ltabs .ct {
+  margin-left: 6px;
   color: var(--muted);
-  font-weight: 400;
+  font: 12px var(--mono);
 }
-.ptitle h3 small {
-  margin-left: 10px;
-  color: var(--muted);
-  font: 400 12px var(--ui);
-}
-.phead .tablist {
-  flex: none;
-}
-.pbody {
+.lbody {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -728,6 +748,87 @@ const emptyState = computed(() => {
 }
 .panel {
   min-height: 100%;
+}
+.fexp {
+  max-width: 70ch;
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.review {
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rbody {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 18px 18px 14px;
+}
+.rhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+.rhead h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 15px / 1.35 var(--mono);
+}
+.rhead .sc {
+  color: var(--muted);
+  font-weight: 400;
+}
+.opc {
+  padding: 0 8px;
+  border: 1px solid var(--ctl);
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.cfx,
+.rnote {
+  color: var(--muted);
+  font-size: 12px;
+}
+.rnote {
+  margin: -6px 0 0;
+}
+.mark {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.mark input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--ok);
+}
+.mark .muted {
+  flex-basis: 100%;
+  padding-left: 26px;
+  font-size: 12px;
+  font-weight: 400;
+}
+.review .decide {
+  flex: none;
+  border-top: 1px solid var(--line);
 }
 .pad {
   padding: 10px 14px;
@@ -759,8 +860,11 @@ const emptyState = computed(() => {
   gap: 10px;
   justify-items: stretch;
   max-width: 820px;
-  padding: 18px 20px;
-  border-left: 4px solid var(--err);
+  margin: 16px;
+  padding: 16px 18px;
+  border: 1px solid color-mix(in srgb, var(--err) 45%, var(--line));
+  border-radius: var(--r-lg);
+  background: color-mix(in srgb, var(--err-bg) 55%, var(--panel));
 }
 .reject h3 {
   display: flex;
@@ -786,12 +890,17 @@ const emptyState = computed(() => {
   font: 600 15px var(--ui);
 }
 
+@media (max-width: 1360px) {
+  .work {
+    grid-template-columns: minmax(0, 1fr) 420px;
+  }
+}
 @media (max-width: 999px) {
   .cmpapp {
     height: auto;
     min-height: 0;
   }
-  .band {
+  .work {
     grid-template-columns: minmax(0, 1fr);
   }
   .result {
