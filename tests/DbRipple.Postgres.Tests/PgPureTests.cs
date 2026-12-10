@@ -95,6 +95,77 @@ public class PgPureTests
         Assert.Equal(parts[0].Sql.Length, parts[0].Cleaned.Length);
     }
 
+    // 2026-12-10 보안 점검: PostgreSQL·Npgsql은 줄 주석을 \r에서도 끝낸다. 렉서가 \n만 보면 뒤 문장이 주석에 가려져 한 문장으로 통과했다.
+    [Theory]
+    [InlineData("DELETE FROM s.note WHERE id = 1 --x\r; COMMIT")]
+    [InlineData("DELETE FROM s.note WHERE id = 1 --x\r\n; COMMIT")]
+    public void Line_comment_ends_at_carriage_return_like_the_server(string sql)
+    {
+        var (parts, error, _) = PgSqlLexer.Split(sql);
+        Assert.Null(error);
+        Assert.Equal(2, parts.Count);
+        Assert.Equal("COMMIT", parts[1].Sql.Trim());
+    }
+
+    [Fact]
+    public void Statements_hidden_behind_a_carriage_return_comment_are_rejected()
+    {
+        var r = Analyze("DELETE FROM s.note WHERE id = 1 --\r; COMMIT; DELETE FROM s.parent\nWHERE true");
+        Assert.False(r.IsAccepted);
+        Assert.Contains(r.Rejects, d => d.RuleId == "REJECT_TRANSACTION_CONTROL");
+    }
+
+    // 2026-12-10 독립 검토: 세미콜론 없이 한 문장 안에서 숨기는 경우(NpgsqlBatch로는 못 막고 렉서만 막는다).
+    // ASCII 밖 글자는 서버(scan.l \200-\377)에서 식별자·달러 태그 글자라, "t€$$"는 식별자이고 "$€$"는 달러 인용 구분자다.
+    [Theory]
+    [InlineData("UPDATE s.note SET parent_id = NULL WHERE id = 1 --x\r AND pg_terminate_backend(0) IS NOT NULL")]
+    [InlineData("UPDATE s.note AS t€$$ SET parent_id = NULL WHERE id = 1 AND pg_terminate_backend(0) --$$")]
+    [InlineData("UPDATE s.note SET parent_id = length($€$'$€$) WHERE id = 1 AND pg_terminate_backend(0) --'")]
+    [InlineData("UPDATE s.note AS é$$ SET parent_id = NULL WHERE id = 1 AND pg_terminate_backend(0) --$$")]
+    public void Code_hidden_by_lexer_server_boundary_mismatch_is_rejected(string sql)
+    {
+        var r = Analyze(sql);
+        Assert.False(r.IsAccepted);
+        Assert.Contains(r.Rejects, d => d.RuleId == "REJECT_ADMIN_COMMAND");
+    }
+
+    // 2026-12-10 2차 검토: 서버는 줄바꿈 뒤 '…'를 앞 문자열의 이어 쓰기로 읽고 E 모드(백슬래시 이스케이프)도 이어 간다(scan.l quotecontinue).
+    // 렉서가 새 일반 문자열로 보면 따옴표 경계가 어긋나 서버가 실행하는 부분을 지우므로, E 문자열 이어 쓰기는 받지 않는다.
+    [Theory]
+    [InlineData("UPDATE s.note SET parent_id = length(E'x'\n'\\' ') WHERE id = 1 AND pg_terminate_backend(0) --'")]
+    [InlineData("UPDATE s.note SET parent_id = length(E'x'\r'\\' ') WHERE id = 1 AND pg_terminate_backend(0) --'")]
+    [InlineData("UPDATE s.note SET parent_id = length(E'x' -- c\n  -- d\n'\\' ') WHERE id = 1 AND pg_terminate_backend(0) --'")]
+    public void Escape_string_continuation_is_rejected(string sql)
+    {
+        var r = Analyze(sql);
+        Assert.False(r.IsAccepted);
+        Assert.Contains(r.Rejects, d => d.RuleId == "REJECT_PARSE_ERROR");
+    }
+
+    [Theory]
+    [InlineData("UPDATE s.parent SET name = 'a'\n'b' WHERE id = 1")]            // 일반 문자열 이어 쓰기는 이스케이프 차이가 없어 그대로
+    [InlineData("UPDATE s.parent SET name = E'a\\'' || 'b' WHERE id = 1")]       // 같은 줄의 다음 문자열은 이어 쓰기가 아니다
+    [InlineData("UPDATE s.parent SET name = E'a' /* c */\n|| 'b' WHERE id = 1")] // 블록 주석·연산자가 끼면 이어 쓰기가 아니다
+    public void Ordinary_strings_next_to_an_escape_string_are_still_accepted(string sql)
+    {
+        var r = Analyze(sql);
+        Assert.True(r.IsAccepted, string.Join(" | ", r.Rejects.Select(d => d.RuleId + ": " + d.Message)));
+    }
+
+    // \r이 블록 주석·문자열·달러 인용 안에 있으면 문장 경계에 영향이 없다(정리 결과 길이도 원문과 같다).
+    [Theory]
+    [InlineData("UPDATE s.parent SET name = 'a\r;b' WHERE id = 1")]
+    [InlineData("UPDATE s.parent SET name = $q$a\r;b$q$ WHERE id = 1")]
+    [InlineData("UPDATE s.parent SET name = 'x' /* a\r; b */ WHERE id = 1")]
+    [InlineData("UPDATE s.parent SET name = $€$a;b$€$ WHERE id = 1")]
+    public void Carriage_return_or_semicolon_inside_quotes_and_block_comments_does_not_split(string sql)
+    {
+        var (parts, error, _) = PgSqlLexer.Split(sql);
+        Assert.Null(error);
+        var part = Assert.Single(parts);
+        Assert.Equal(part.Sql.Length, part.Cleaned.Length);
+    }
+
     [Fact]
     public void Positional_parameter_is_not_a_dollar_quote_and_empty_pieces_are_dropped()
     {
@@ -576,6 +647,22 @@ public class PgPureTests
         Assert.DoesNotContain("DELETE FROM b", cleaned);
         Assert.DoesNotContain("UPDATE c", cleaned);
         Assert.Contains("INSERT INTO s.log", cleaned);
+    }
+
+    // 2026-12-10 독립 검토: 트리거 본문 정리도 서버처럼 \r에서 줄 주석을 끝내야 뒤 코드(외부 부작용)를 지우지 않는다.
+    [Fact]
+    public void Trigger_body_cleaning_ends_line_comments_at_carriage_return()
+    {
+        var cleaned = PgTriggerAnalyzer.Clean("BEGIN -- note\r PERFORM dblink_exec('h', 'x'); RETURN NULL; END");
+        Assert.Contains("dblink_exec", cleaned);
+    }
+
+    // 2026-12-10 2차 검토: 트리거 본문 정리도 E 문자열 이어 쓰기를 서버처럼 같은 문자열로 읽어, 뒤 코드를 문자열로 지우지 않는다.
+    [Fact]
+    public void Trigger_body_cleaning_follows_escape_string_continuation()
+    {
+        var cleaned = PgTriggerAnalyzer.Clean("BEGIN PERFORM length(E'x'\n'\\' '); PERFORM dblink_exec('h', 'x'); RETURN NULL; END --'");
+        Assert.Contains("dblink_exec", cleaned);
     }
 
     // 2026-11-19: 트리거 본문의 외부 부작용 검사(REJECT_TRIGGER_EXTERNAL_EFFECT 근거)도 따옴표·U& 이름으로 피하지 못한다.

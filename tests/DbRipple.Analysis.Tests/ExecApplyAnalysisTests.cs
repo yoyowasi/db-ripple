@@ -45,6 +45,10 @@ public sealed class ExecApplyAnalysisTests
     [InlineData("UPDATE dbo.U SET y = DATEPART(ms, GETDATE()); RETURN (0);", false)]       // 반환은 리터럴
     [InlineData("UPDATE dbo.U SET y = DATEPART(ms, GETDATE()); RETURN -1;", false)]
     [InlineData("UPDATE dbo.U SET y = DATEPART(ms, GETDATE()); RETURN;", false)]
+    // 2026-12-10: 환경 값은 그대로 돌려줄 때만 원천, 감싸면 엄격(반환 값도 원본 값을 고를 수 있다)
+    [InlineData("RETURN DB_ID();", true)]
+    [InlineData("RETURN DB_ID() * 1;", false)]
+    [InlineData("DECLARE @d int = DB_ID(); RETURN @d + 0;", false)]
     public void Return_value_nondeterminism_is_judged_conservatively(string body, bool expected)
     {
         var st = Accepted("EXEC dbo.q;", Ctx(("q", $"CREATE PROCEDURE dbo.q AS BEGIN SET NOCOUNT ON; {body} END;")), out var r);
@@ -155,6 +159,16 @@ public sealed class ExecApplyAnalysisTests
     [InlineData("UPDATE dbo.U SET y = FORMAT(GETDATE(), 'yyyyMMdd') + (SELECT MAX(y) FROM dbo.U) WHERE x = 1;")]
     [InlineData("UPDATE dbo.U SET y = DATEADD(day, x, GETDATE()) WHERE x = 1;")]
     [InlineData("UPDATE dbo.U SET y = RAND(42) WHERE x = 1;")]                                                                 // 상수 시드(C)
+    // 2026-12-10 보안 점검: 환경 값을 감싸면 원본 값을 고를 수 있어 엄격(변수를 거쳐도 같다)
+    [InlineData("UPDATE dbo.U SET y = REPLACE(DB_NAME(), N'AW_Sandbox', N'0') WHERE x = 1;")]
+    [InlineData("DECLARE @d sysname = DB_NAME(); UPDATE dbo.U SET y = CONVERT(int, REPLACE(@d, N'AW_Origin', N'1000000')) WHERE x = 1;")]
+    [InlineData("DECLARE @d sysname; SET @d = DB_NAME(); DECLARE @e sysname = @d; UPDATE dbo.U SET y = N'x' + @e WHERE x = 1;")]
+    [InlineData("DECLARE @d sysname; SET @d = SUSER_SNAME(); SET @d += N'x'; UPDATE dbo.U SET y = @d WHERE x = 1;")]
+    // 2026-12-10 독립 검토: 변수 복합 대입으로 환경 값을 섞거나, 같은 (테이블, 열)을 결정적 값으로도 쓰면 엄격
+    [InlineData("DECLARE @d int = CHECKSUM(NEWID()) * 0; SET @d += DB_ID(); UPDATE dbo.U SET y = (@d - 7) * 1000000 WHERE x = 1;")]
+    [InlineData("DECLARE @d int = CHECKSUM(NEWID()) * 0; SELECT @d += DB_ID(); UPDATE dbo.U SET y = @d WHERE x = 1;")]
+    [InlineData("UPDATE dbo.U SET y = DB_ID() WHERE x = 1; UPDATE dbo.U SET y = (y - 7) * 1000000 WHERE x = 1;")]
+    [InlineData("UPDATE dbo.U SET y += DB_ID() WHERE x = 1;")]
     public void Variable_writes_that_are_not_surely_nondeterministic_stay_strict(string body)
     {
         var st = Accepted("EXEC dbo.q;", Ctx(("q", $"CREATE PROCEDURE dbo.q AS BEGIN SET NOCOUNT ON; {body} RETURN 0; END;")), out _);
@@ -172,11 +186,38 @@ public sealed class ExecApplyAnalysisTests
     [InlineData("UPDATE dbo.U SET y = REPLACE(CONVERT(varchar(36), NEWID()), '-', '') WHERE x = 1;")]
     [InlineData("UPDATE dbo.U SET y = UPPER(LEFT(CONCAT('n', CONVERT(varchar(36), NEWID())), 8)) WHERE x = 1;")]
     [InlineData("DECLARE @n varchar(20) = 'PO' + CONVERT(char(8), GETDATE(), 112); UPDATE dbo.U SET y = @n WHERE x = 1;")]
+    // 2026-12-10: 환경 값을 그대로(변수를 그대로 옮겨도) 쓰면 예상값
+    [InlineData("UPDATE dbo.U SET y = SUSER_SNAME() WHERE x = 1;")]
+    [InlineData("DECLARE @d sysname = DB_NAME(); DECLARE @e sysname = @d; UPDATE dbo.U SET y = @e WHERE x = 1;")]
     public void Pure_nondeterministic_writes_stay_marked(string body)
     {
         var st = Accepted("EXEC dbo.q;", Ctx(("q", $"CREATE PROCEDURE dbo.q AS BEGIN SET NOCOUNT ON; {body} RETURN 0; END;")), out _);
 
         Assert.Equal(["dbo.U.y"], st.Plan!.NondeterministicWrites.Select(w => w.Table + "." + w.Column));
+    }
+
+    // 2026-12-10 독립 검토: 배치의 EXEC와 DML이 같은 (테이블, 열)을 쓰면, 뒤쪽의 결정적 쓰기가 앞쪽의 예상값 표시를 지운다.
+    [Fact]
+    public void Later_dml_rewriting_the_column_clears_the_exec_expected_value_mark()
+    {
+        var ctx = Ctx(("q", "CREATE PROCEDURE dbo.q AS BEGIN SET NOCOUNT ON; UPDATE dbo.U SET y = DB_ID() WHERE x = 1; RETURN 0; END;"));
+
+        var r = new BatchAnalyzer().Analyze("EXEC dbo.q;\nUPDATE dbo.U SET y = (y - 7) * 1000000 WHERE x = 1;", ctx);
+
+        Assert.True(r.IsAccepted, string.Join(" | ", r.Rejects.Select(d => d.RuleId)));
+        Assert.Empty(r.Statements[0].Plan!.NondeterministicWrites);
+        Assert.Contains(r.Warnings, w => w.StatementIndex == 1 && w.Message.Contains("dbo.U.y"));
+    }
+
+    [Fact]
+    public void Later_exec_rewriting_the_column_clears_the_dml_expected_value_mark()
+    {
+        var ctx = Ctx(("q", "CREATE PROCEDURE dbo.q AS BEGIN SET NOCOUNT ON; UPDATE dbo.U SET y = (y - 7) * 1000000 WHERE x = 1; RETURN 0; END;"));
+
+        var r = new BatchAnalyzer().Analyze("UPDATE dbo.U SET y = DB_ID() WHERE x = 1;\nEXEC dbo.q;", ctx);
+
+        Assert.True(r.IsAccepted, string.Join(" | ", r.Rejects.Select(d => d.RuleId)));
+        Assert.Empty(r.Statements[0].NondeterministicColumns);
     }
 
     // PR #15 검토 2: EXEC @rc = 안쪽은 안쪽 반환 값 판정을 쓴다.

@@ -47,13 +47,21 @@ public sealed class PgPreviewExecutor(PgOptions options) : IPreviewExecutor
                 continue;
             }
             long? rows = null;
-            NpgsqlException? error = null;
+            Exception? error = null;
             try
             {
-                await using var cmd = new NpgsqlCommand(st.Sql, conn, tx) { CommandTimeout = options.CommandTimeoutSeconds };
-                rows = await cmd.ExecuteNonQueryAsync(ct);
+                // 분석기가 나눈 문장 하나를 배치 명령 하나로 보낸다(렉서와 서버의 주석·인용 경계가 어긋나도 숨은 문장이 실행되지 않게, 2026-12-10).
+                // NpgsqlCommand는 본문을 다시 ;로 나눠 여러 문장으로 보내지만, NpgsqlBatchCommand는 Npgsql 파서가 둘 이상으로 읽으면 보내기 전에
+                // NotSupportedException을 내고, Npgsql도 한 문장으로 읽은 것은 Parse 하나로 가서 서버가 여러 명령이면 42601로 거부한다.
+                // 세미콜론 없이 한 문장 안에 숨기는 경우는 막지 못하므로 렉서 글자 분류를 서버와 맞춰 둔다(PgSqlLexer).
+                await using var batch = new NpgsqlBatch(conn, tx) { Timeout = options.CommandTimeoutSeconds, BatchCommands = { new NpgsqlBatchCommand(st.Sql) } };
+                rows = await batch.ExecuteNonQueryAsync(ct);
             }
             catch (NpgsqlException ex) when (!ct.IsCancellationRequested)
+            {
+                error = ex;
+            }
+            catch (NotSupportedException ex)
             {
                 error = ex;
             }
@@ -66,7 +74,9 @@ public sealed class PgPreviewExecutor(PgOptions options) : IPreviewExecutor
                     : (StatementStatus.Failed, new StatementError
                     {
                         ErrorNumber = 0,
-                        Message = error.InnerException is TimeoutException ? $"명령 시간 제한({options.CommandTimeoutSeconds}초)을 넘김" : error.Message,
+                        Message = error is NotSupportedException
+                            ? "문장 하나로 보낸 본문이 여러 문장으로 읽혀 실행하지 않았습니다(주석·인용 경계를 확인하세요)."
+                            : error.InnerException is TimeoutException ? $"명령 시간 제한({options.CommandTimeoutSeconds}초)을 넘김" : error.Message,
                         IsToolFault = false,
                     });
                 failure = status;
