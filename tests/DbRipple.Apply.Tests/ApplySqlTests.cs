@@ -527,17 +527,27 @@ public sealed class ApplySqlTests
     [SqlFact]
     public async Task Deterministic_write_by_other_statement_to_volatile_column_is_compared_by_value()
     {
-        // usp_touch가 T.modified에 SYSDATETIME을 쓰지만(id=1), 2번 문장이 id=2에 쓴 값은 Cfg에서 온 결정적 값이다. 예전에는 열 단위로 합쳐 존재·형식만 봤다.
+        // usp_touch가 T.modified에 SYSDATETIME을 쓰지만(id=1), 2번 문장이 id=2에 쓴 값은 Cfg에서 온 결정적 값이다.
+        // 2026-12-10(PR #58): BatchAnalyzer.DropOverwrittenMarks가 같은 (테이블, 열)에 결정적 쓰기가 섞이면 행을 가리지 않고
+        // 예상값 표시를 지우므로, id=2의 결정적 불일치와 함께 id=1의 SYSDATETIME 쓰기도 엄격 비교한다(다른 열 dbo.Note.tag 표시는 유지).
         await using var lab = await ApplyLab.CustomAsync("exrow", ProcVolatile);
         var record = await lab.PreviewAsync("EXEC dbo.usp_touch @id = 1; UPDATE dbo.T SET modified = (SELECT at FROM dbo.Cfg WHERE id = 1) WHERE id = 2;");
+        Assert.DoesNotContain(record.RowChanges, rc => rc.Volatile.Any(v => v.Column == "modified"));
+        Assert.Contains(record.RowChanges, rc => rc.Volatile.Any(v => v is { Column: "tag", Reason: VolatileReason.StatementFunction }));
+        Assert.Contains(record.Result.Warnings, w => w.RuleId == AnalysisRules.WarnNondeterministicFunction && w.Message.Contains("dbo.T.modified"));
         await lab.ExecOnOriginAsync("UPDATE dbo.Cfg SET at = '2030-01-01' WHERE id = 1;");
 
         var result = await lab.ApplyAsync(record);
 
         Assert.Equal(ApplyStatus.RolledBackMismatch, result!.Status);
-        var m = Assert.Single(result.Verification.Mismatches);
-        Assert.Equal((MismatchKind.RowValue, "dbo.T", "modified", "2"), (m.Kind, m.Table, m.Column, m.Key!.Values[0]));
+        Assert.DoesNotContain("dbo.T.modified", result.Verification.VolatileIgnored);
+        Assert.Contains("dbo.Note.tag", result.Verification.VolatileIgnored);
+        Assert.Equal(2, result.Verification.Mismatches.Count);
+        Assert.Contains(result.Verification.Mismatches, m => m is { Kind: MismatchKind.RowValue, Table: "dbo.T", Column: "modified", Key.Values: ["1"] });
+        Assert.Contains(result.Verification.Mismatches, m => m is { Kind: MismatchKind.RowValue, Table: "dbo.T", Column: "modified", Key.Values: ["2"] });
+        Assert.Equal(1, await lab.ScalarAsync<int>("SELECT COUNT(*) FROM dbo.T WHERE id = 1 AND modified IS NULL;"));
         Assert.Equal(1, await lab.ScalarAsync<int>("SELECT COUNT(*) FROM dbo.T WHERE id = 2 AND modified IS NULL;"));
+        Assert.Equal(0, await lab.ScalarAsync<int>("SELECT COUNT(*) FROM dbo.Note WHERE id = 1;"));
     }
 }
 #endif
