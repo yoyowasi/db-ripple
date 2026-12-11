@@ -9,6 +9,7 @@ namespace DbRipple.Analysis;
 /// 인자가 모두 순수한 스칼라 내장 함수(DATEPART·DATEADD·DATEDIFF·CHECKSUM, LEFT·REPLACE·FORMAT 같은 문자열 함수 등, <see cref="PureFunctions"/>)뿐이다. 원천 잎이 하나 이상 있어야 한다.
 /// 비결정 함수 목록은 SqlSyntax.FindNondeterminism이다(상수 인자 RAND(시드)·DB_ID('x') 같은 호출은 결정적이라 빠진다).
 /// 하위 쿼리·열 참조·원천 아닌 변수·매개변수·@@ROWCOUNT 같은 전역 변수, CASE·COALESCE·ISNULL·IIF·NULLIF·CHOOSE, 사용자 함수가 하나라도 있으면 원천이 아니다.
+/// 환경 원천(DB_NAME·SUSER_SNAME·CURRENT_USER·@@SERVERNAME 등)은 괄호·CAST·CONVERT만 씌운 식 전체일 때만 원천이고, 감싼 식 안에서는 원천이 아니다(2026-12-10, <see cref="DirectEnvironment"/>).
 /// </para>
 /// <list type="bullet">
 /// <item>추적하는 대입: 직선 위치(본문 최상위와 그 안의 BEGIN…END)의 <c>SET @v = 식</c>, <c>SELECT @v = 식</c>, <c>DECLARE @v … = 식</c>, <c>EXEC @v = 프로시저</c>(호출자가 안쪽 판정을 준다).</item>
@@ -80,7 +81,10 @@ internal sealed class VariableFlow
             {
                 if (sources.Contains(g.Key)) continue;
                 // EXEC 반환 값(이나 그것을 그대로 옮긴 값)을 받는 변수는 평가 전에 directOnly로 둔다: SET @rc = @rc + 1 같은 자기 참조 식이 Pure를 통과하지 않게(PR #15 2차 검토).
-                var direct = g.Any(a => a.Fixed == true || (a.Value is not null && DirectVariable(a.Value) is { } v && directOnly.Contains(v)));
+                // 환경 원천을 받는 변수도 directOnly다(SET @d = DB_NAME() 뒤 REPLACE(@d, …)로 감싸는 우회를 막는다, 2026-12-10).
+                // 복합 대입(SET @d += DB_ID())도 넣는다: directOnly 변수의 복합 대입은 원천이 아니므로 그 변수 전체가 원천에서 빠진다.
+                var direct = g.Any(a => a.Fixed == true || (a.Value is not null && DirectVariable(a.Value) is { } v && directOnly.Contains(v))
+                    || (a.Value is not null && DirectEnvironment(a.Value)));
                 var selfDirect = direct ? new HashSet<string>(directOnly, StringComparer.OrdinalIgnoreCase) { g.Key } : directOnly;
                 var flow = new VariableFlow(identity, sources, selfDirect);
                 var withSelf = new VariableFlow(identity, new HashSet<string>(sources, StringComparer.OrdinalIgnoreCase) { g.Key }, selfDirect);
@@ -93,13 +97,43 @@ internal sealed class VariableFlow
         return new VariableFlow(identity, sources, directOnly);
     }
 
-    /// <summary>식이 순수한 원천 식인가(클래스 설명의 규칙).</summary>
+    /// <summary>식이 순수한 원천 식인가(클래스 설명의 규칙). 환경 원천은 <see cref="DirectEnvironment"/>일 때만 원천이다.</summary>
     public bool IsSource(ScalarExpression expression)
     {
         if (DirectVariable(expression) is { } v) return sources.Contains(v);
+        if (DirectEnvironment(expression)) return true;
         var hasSource = false;
         return Pure(expression, ref hasSource) && hasSource;
     }
+
+    /// <summary>
+    /// 괄호·CAST·CONVERT만 벗기면 환경 원천(SqlSyntax.EnvironmentFunctions·EnvironmentValues, 인자는 리터럴만) 하나인 식(2026-12-10 보안 점검).
+    /// 환경 원천은 샌드박스와 원본에서 늘 다른 값이라 REPLACE·산술·연결 등으로 감싸면 원본에서 쓸 값을 마음대로 고를 수 있다
+    /// (예: <c>CONVERT(int, REPLACE(REPLACE(DB_NAME(), N'AW_Sandbox', N'0'), N'AW_Origin', N'1000000'))</c>는 미리보기 0, 원본 1000000).
+    /// 그래서 감싼 식은 원천이 아니고(엄격 비교, 다르면 [적용] 롤백), 그대로 쓴 값(<c>SET ModifiedBy = SUSER_SNAME()</c>)만 예상값이다.
+    /// 이 식을 그대로 받은 변수는 directOnly다(식 전체가 그 변수일 때만 원천).
+    /// </summary>
+    static bool DirectEnvironment(ScalarExpression e) => e switch
+    {
+        ParenthesisExpression p => DirectEnvironment(p.Expression),
+        CastCall c => DirectEnvironment(c.Parameter),
+        ConvertCall c => (c.Style is null or Literal) && DirectEnvironment(c.Parameter),
+        _ => EnvironmentLeaf(e),
+    };
+
+    /// <summary>환경 원천 잎: CURRENT_USER 같은 인자 없는 호출, @@SERVERNAME 같은 전역 변수, 인자가 없거나 리터럴뿐인 비결정 환경 함수(SESSION_CONTEXT(N'키') 등).</summary>
+    static bool EnvironmentLeaf(ScalarExpression e) => e switch
+    {
+        ParameterlessCall pc => SqlSyntax.FindNondeterminism(pc) is [var hit] && IsEnvironmentName(hit.Name),
+        GlobalVariableExpression g => IsEnvironmentName(g.Name),
+        FunctionCall f => f.CallTarget is null && f.OverClause is null && f.WithinGroupClause is null && f.UniqueRowFilter == UniqueRowFilter.NotSpecified
+            && IsEnvironmentName(f.FunctionName.Value) && f.Parameters.All(p => p is Literal)
+            && SqlSyntax.FindNondeterminism(f).Any(h => ReferenceEquals(h.Node, f)),
+        _ => false,
+    };
+
+    static bool IsEnvironmentName(string name) =>
+        SqlSyntax.EnvironmentFunctions.Contains(name, StringComparer.OrdinalIgnoreCase) || SqlSyntax.EnvironmentValues.Contains(name, StringComparer.OrdinalIgnoreCase);
 
     bool Value(Assignment a) => a.Fixed ?? (a.Value is not null && (a.Compound
         ? (sources.Contains(a.Variable) && !directOnly.Contains(a.Variable) && PureOrLiteral(a.Value)) || (IsSource(a.Value) && !directOnly.Contains(a.Variable))
@@ -141,12 +175,13 @@ internal sealed class VariableFlow
             case ConvertCall c:
                 return Pure(c.Parameter, ref hasSource) && (c.Style is null || Pure(c.Style, ref hasSource));
             case ParameterlessCall pc:
-                // CURRENT_TIMESTAMP, CURRENT_USER 등(SqlSyntax.FindNondeterminism과 같은 목록)
-                if (SqlSyntax.FindNondeterminism(pc).Count == 0) return false;
+                // CURRENT_TIMESTAMP(SqlSyntax.FindNondeterminism과 같은 목록). CURRENT_USER 같은 환경 값은 감싼 식 안에서는 원천이 아니다(DirectEnvironment).
+                if (SqlSyntax.FindNondeterminism(pc) is not [var hit] || IsEnvironmentName(hit.Name)) return false;
                 hasSource = true;
                 return true;
             case GlobalVariableExpression g:
-                if (!(SqlSyntax.EnvironmentValues.Contains(g.Name, StringComparer.OrdinalIgnoreCase) || (identity && g.Name.Equals("@@IDENTITY", StringComparison.OrdinalIgnoreCase)))) return false;
+                // @@SERVERNAME 같은 환경 값은 감싼 식 안에서는 원천이 아니다(DirectEnvironment). @@IDENTITY는 반환 값 판정에서만 원천.
+                if (!(identity && g.Name.Equals("@@IDENTITY", StringComparison.OrdinalIgnoreCase))) return false;
                 hasSource = true;
                 return true;
             case NextValueForExpression { OverClause: null }:
@@ -159,6 +194,7 @@ internal sealed class VariableFlow
             case FunctionCall f when f.CallTarget is null && f.OverClause is null && f.WithinGroupClause is null && f.UniqueRowFilter == UniqueRowFilter.NotSpecified:
                 var name = f.FunctionName.Value;
                 var isSource = SqlSyntax.FindNondeterminism(f).Any(h => ReferenceEquals(h.Node, f)) || (identity && IdentityFunctions.Contains(name));
+                if (isSource && IsEnvironmentName(name)) return false;   // 환경 함수는 감싼 식 안에서는 원천이 아니다(DirectEnvironment)
                 if (!isSource && !PureFunctions.Contains(name)) return false;
                 for (var i = 0; i < f.Parameters.Count; i++)
                 {

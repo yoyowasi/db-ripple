@@ -64,6 +64,8 @@ public sealed class BatchAnalyzer : IBatchAnalyzer
         readonly List<Diagnostic> rejects = [];
         readonly List<Diagnostic> warnings = [];
         readonly List<AnalyzedStatement> statements = [];
+        /// <summary>문장마다 예상값이 아닌 값으로 쓰는 (테이블, 열들). 뒤 문장이 같은 열을 이렇게 쓰면 앞 문장의 예상값 표시를 지운다(DropOverwrittenMarks).</summary>
+        readonly List<(int Index, string Table, IReadOnlyList<string> Columns)> strictWrites = [];
 
         public AnalysisResult Execute()
         {
@@ -90,6 +92,7 @@ public sealed class BatchAnalyzer : IBatchAnalyzer
                 }
             }
             if (errors.Count == 0 && index == 0) rejects.Add(EmptyDiagnostic());
+            DropOverwrittenMarks();
 
             return new AnalysisResult
             {
@@ -140,6 +143,56 @@ public sealed class BatchAnalyzer : IBatchAnalyzer
 
         void Reject(string rule, string message, string docRef, int index, SourceSpan span) =>
             rejects.Add(new Diagnostic { StatementIndex = index, Span = span, Severity = Severity.Error, RuleId = rule, Message = message, DocRef = docRef });
+
+        /// <summary>
+        /// 다른 문장이 예상값이 아닌 값으로도 쓰는 (테이블, 열)은 예상값 표시를 지운다(2026-12-10 보안 점검·독립 검토).
+        /// [적용] 값 대조는 그 행을 건드린 묶음들의 표시를 합쳐 빼고, 키 없는 테이블과 새 IDENTITY 행은 테이블 단위 표시를 쓴다. 그래서 같은 (테이블, 열)에
+        /// 표시와 결정적 쓰기가 섞이면 <c>SET b = DB_ID()</c> 뒤 <c>SET b = (b - 7) * 1000000</c>이나 그 반대 순서로 b가 대조에서 빠져
+        /// 미리보기 0, 원본 임의 값이 커밋됐다. 순서·행을 가리지 않고 (테이블, 열)로 지우므로 다른 행만 쓴 경우에도 엄격 비교한다(다르면 롤백, 안전 쪽).
+        /// </summary>
+        void DropOverwrittenMarks()
+        {
+            for (var i = 0; i < statements.Count; i++)
+            {
+                var st = statements[i];
+                bool WrittenStrictlyElsewhere(string table, string column) => strictWrites.Any(w =>
+                    w.Index != st.Index && w.Table.Equals(table, StringComparison.OrdinalIgnoreCase) && w.Columns.Contains(column, StringComparer.OrdinalIgnoreCase));
+                List<string> dropped;
+                if (st.Target is { } t && st.NondeterministicColumns.Count > 0)
+                {
+                    dropped = st.NondeterministicColumns.Where(c => WrittenStrictlyElsewhere(t, c)).Select(c => $"{t}.{c}").ToList();
+                    if (dropped.Count == 0) continue;
+                    var kept = st.NondeterministicColumns.Where(c => !WrittenStrictlyElsewhere(t, c)).ToList();
+                    statements[i] = st with { NondeterministicColumns = kept };
+                    // 문장 분석 때 낸 "영향 열" 목록을 남은 열로 고친다(지운 열을 예상값으로 안내하지 않게).
+                    RewriteWarning(st.Index, AnalysisRules.WarnNondeterministicFunction, m => AffectedColumns().Replace(m,
+                        kept.Count > 0 ? $" 영향 열: {string.Join(", ", kept)}." : "", 1));
+                }
+                else if (st.Plan is { NondeterministicWrites.Count: > 0 } plan)
+                {
+                    dropped = plan.NondeterministicWrites.Where(w => WrittenStrictlyElsewhere(w.Table, w.Column)).Select(w => $"{w.Table}.{w.Column}").ToList();
+                    if (dropped.Count == 0) continue;
+                    var kept = plan.NondeterministicWrites.Where(w => !WrittenStrictlyElsewhere(w.Table, w.Column)).ToList();
+                    statements[i] = st with { Plan = plan with { NondeterministicWrites = kept } };
+                    if (kept.Count == 0) warnings.RemoveAll(w => w.StatementIndex == st.Index && w.RuleId == AnalysisRules.WarnProcNondeterministicWrite);
+                    else RewriteWarning(st.Index, AnalysisRules.WarnProcNondeterministicWrite, _ =>
+                        $"{st.Procedure}가 비결정 값으로 쓰는 열: {string.Join(", ", kept.Select(w => w.Table + "." + w.Column))}. 실행마다 값이 달라질 수 있습니다.");
+                }
+                else continue;
+                Warn(AnalysisRules.WarnNondeterministicFunction,
+                    $"다른 문장이 같은 열을 예상값이 아닌 값으로도 쓰므로 이 문장의 비결정 값({string.Join(", ", dropped)})도 [적용] 값 대조에 포함합니다. 실행마다 달라지면 롤백될 수 있습니다.",
+                    "E1", st.Index, st.Span);
+            }
+        }
+
+        void RewriteWarning(int index, string rule, Func<string, string> rewrite)
+        {
+            var k = warnings.FindIndex(w => w.StatementIndex == index && w.RuleId == rule);
+            if (k >= 0) warnings[k] = warnings[k] with { Message = rewrite(warnings[k].Message) };
+        }
+
+        static readonly System.Text.RegularExpressions.Regex AffectedColumnsPattern = new(@" 영향 열: [^.]*\.");
+        static System.Text.RegularExpressions.Regex AffectedColumns() => AffectedColumnsPattern;
 
         void Warn(string rule, string message, string docRef, int index, SourceSpan span) =>
             warnings.Add(new Diagnostic { StatementIndex = index, Span = span, Severity = Severity.Warning, RuleId = rule, Message = message, DocRef = docRef });
@@ -238,6 +291,8 @@ public sealed class BatchAnalyzer : IBatchAnalyzer
             }
 
             if (target is null) return; // 이름을 정할 수 없는 대상(임시 테이블, 변수, 다른 DB, CTE): 이미 거부됨
+            if (kind != ChangeOperation.Delete)
+                strictWrites.Add((index, target, SqlSyntax.StrictlyAssignedColumns(spec, () => SqlSyntax.InsertableColumns(baseline.Catalog, table), nondeterministicColumns)));
             statements.Add(new AnalyzedStatement
             {
                 Index = index,
@@ -413,6 +468,8 @@ public sealed class BatchAnalyzer : IBatchAnalyzer
                 }
             }
 
+            foreach (var g in info.StrictWrites.GroupBy(w => w.Table, StringComparer.OrdinalIgnoreCase))
+                strictWrites.Add((index, g.Key, g.Select(w => w.Column).ToList()));
             statements.Add(new AnalyzedStatement
             {
                 Index = index,

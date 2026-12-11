@@ -26,6 +26,8 @@ public sealed record ProcedureStaticInfo
     public IReadOnlyList<string> UnresolvedCalls { get; init; } = [];
     public IReadOnlyList<string> External { get; init; } = [];
     public IReadOnlyList<TableColumn> NondeterministicWrites { get; init; } = [];
+    /// <summary>예상값이 아닌 값으로 쓰는 (테이블, 열)(펼친 안쪽 포함). 배치의 앞 문장이 같은 열을 예상값으로 표시했으면 그 표시를 지운다(2026-12-10).</summary>
+    public IReadOnlyList<TableColumn> StrictWrites { get; init; } = [];
     /// <summary>반환 값이 실행마다 달라질 수 있음(2026-11-17, ReturnValues.Judge): 값 있는 RETURN이 모두 정수 리터럴이거나 순수한 IDENTITY·비결정 원천 식이고, 원천 식이 하나 이상.</summary>
     public bool ReturnValueNondeterministic { get; init; }
     /// <summary>대상 프로시저가 리터럴로 돌려줄 수 있는 값(0 포함, 오름차순). ReturnValueNondeterministic일 때 [적용]이 이 값은 그대로 비교한다.</summary>
@@ -81,7 +83,8 @@ public sealed class ProcedureAnalyzer
             ExpandedCalls = a.Modules.Where(m => !m.Equals(name, StringComparison.OrdinalIgnoreCase)).ToList(),
             UnresolvedCalls = a.UnresolvedNames.ToList(),
             External = a.External.ToList(),
-            NondeterministicWrites = a.NondeterministicWrites.OrderBy(w => w.Table, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Column, StringComparer.OrdinalIgnoreCase).ToList(),
+            NondeterministicWrites = a.MarkedWrites(),
+            StrictWrites = a.StrictWrites.OrderBy(w => w.Table, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Column, StringComparer.OrdinalIgnoreCase).ToList(),
             ReturnValueNondeterministic = judged.Nondeterministic,
             LiteralReturnValues = judged.Literals,
             Rejects = a.ExecRejects.ToList(),
@@ -498,6 +501,8 @@ internal sealed class Accumulator(string moduleSchema, TableResolver resolver, D
     public readonly SortedSet<string> ProcedureCalls = new(StringComparer.OrdinalIgnoreCase);
     public readonly SortedSet<string> External = new(StringComparer.OrdinalIgnoreCase);
     public readonly HashSet<TableColumn> NondeterministicWrites = [];
+    /// <summary>예상값이 아닌 값으로 쓰는 (테이블, 열). 본문 안 같은 (테이블, 열)에 이런 쓰기가 섞이면 예상값 표시를 지운다(<see cref="MarkedWrites"/>, 2026-12-10).</summary>
+    public readonly HashSet<TableColumn> StrictWrites = [];
     public readonly Dictionary<string, List<QueryExpression>> CteDefinitions = new(StringComparer.OrdinalIgnoreCase);
     public bool DynamicSql;
     public bool Rollback;
@@ -521,10 +526,21 @@ internal sealed class Accumulator(string moduleSchema, TableResolver resolver, D
     /// 펼친(또는 본문만 읽은) 프로시저 결과를 합친다: 쓰기 대상, 비결정 쓰기, 외부 부작용, ROLLBACK, 트랜잭션 제어(+ EXEC 전용 사실).
     /// 동적 SQL·프로시저 호출 이름은 합치지 않는다(트리거 본문 속성이고, 프로시저 쪽 미상은 UnresolvedProcedureCalls로 나타낸다).
     /// </summary>
+    /// <summary>
+    /// 예상값으로 표시할 (테이블, 열): 비결정 쓰기 가운데 같은 본문(펼친 안쪽 포함)이 예상값이 아닌 값으로도 쓰는 (테이블, 열)을 뺀다.
+    /// C11은 이 표시를 (테이블, 열) 단위로 EXEC의 모든 깊이 1 묶음에 붙이므로, 섞여 있으면 <c>SET b = DB_ID()</c> 뒤 <c>SET b = (b - 7) * 1000000</c>도
+    /// 대조에서 빠졌다(2026-12-10 보안 점검). 흐름을 보지 않아 결정적 쓰기가 앞에 있어도 지운다(엄격 쪽).
+    /// </summary>
+    public List<TableColumn> MarkedWrites() =>
+        NondeterministicWrites
+            .Where(w => !StrictWrites.Any(s => s.Table.Equals(w.Table, StringComparison.OrdinalIgnoreCase) && s.Column.Equals(w.Column, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(w => w.Table, StringComparer.OrdinalIgnoreCase).ThenBy(w => w.Column, StringComparer.OrdinalIgnoreCase).ToList();
+
     public void Merge(Accumulator p)
     {
         WriteTargets.UnionWith(p.WriteTargets);
         NondeterministicWrites.UnionWith(p.NondeterministicWrites);
+        StrictWrites.UnionWith(p.StrictWrites);
         External.UnionWith(p.External);
         Rollback |= p.Rollback;
         TransactionControl |= p.TransactionControl;
@@ -700,8 +716,11 @@ internal sealed class BodyVisitor(Accumulator a, VariableFlow? variables = null)
                 var display = tables[0];
                 var ct = catalogTable ?? FindTable(display);
                 var known = ct is null ? null : a.Catalog.Columns.Where(c => c.ObjectId == ct.ObjectId).Select(c => c.Name).ToList();
-                foreach (var col in SqlSyntax.NondeterministicColumns(spec, () => SqlSyntax.InsertableColumns(a.Catalog, ct), variables))
+                var marked = SqlSyntax.NondeterministicColumns(spec, () => SqlSyntax.InsertableColumns(a.Catalog, ct), variables);
+                foreach (var col in marked)
                     a.NondeterministicWrites.Add(new TableColumn { Table = display, Column = known?.FirstOrDefault(k => k.Equals(col, StringComparison.OrdinalIgnoreCase)) ?? col });
+                foreach (var col in SqlSyntax.StrictlyAssignedColumns(spec, () => SqlSyntax.InsertableColumns(a.Catalog, ct), marked))
+                    a.StrictWrites.Add(new TableColumn { Table = display, Column = known?.FirstOrDefault(k => k.Equals(col, StringComparison.OrdinalIgnoreCase)) ?? col });
             }
         }
     }

@@ -234,6 +234,18 @@ END;");
         Assert.Equal(["dbo.L.x", "dbo.T.b"], cols);
     }
 
+    // 2026-12-10 보안 점검: 트리거 본문도 같은 VariableFlow 규칙이라, 환경 값은 그대로 쓸 때만 예상값이고 감싸면 엄격이다.
+    [Fact]
+    public void Wrapped_environment_value_in_trigger_body_is_not_marked()
+    {
+        var a = AnalyzeOne(@"CREATE TRIGGER dbo.trX ON dbo.T AFTER UPDATE AS BEGIN
+            UPDATE dbo.T SET b = SUSER_SNAME() FROM inserted;
+            INSERT INTO dbo.L (x, y) VALUES (N'web:' + SUSER_SNAME(), @@SERVERNAME + N'x'); END;",
+            events: ["UPDATE"], more: b => b.Table("dbo", "L", "!id", "x", "y"));
+        var cols = a.NondeterministicWrites.Select(w => $"{w.Table}.{w.Column}").ToList();
+        Assert.Equal(["dbo.T.b"], cols);
+    }
+
     [Fact]
     public void String_wrapped_nondeterministic_value_is_marked_but_data_mixed_value_is_not()
     {

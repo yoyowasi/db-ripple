@@ -102,7 +102,7 @@ public static partial class PgTriggerAnalyzer
             var c = src[i];
             if (c == '-' && i + 1 < src.Length && src[i + 1] == '-')
             {
-                while (i < src.Length && src[i] != '\n') i++;
+                while (i < src.Length && src[i] != '\n' && src[i] != '\r') i++;   // 서버처럼 \r에서도 줄 주석이 끝난다(2026-12-10)
                 sb.Append('\n');
             }
             else if (c == '/' && i + 1 < src.Length && src[i + 1] == '*')
@@ -120,7 +120,7 @@ public static partial class PgTriggerAnalyzer
             }
             else if (c == '\'')
             {
-                var backslash = i > 0 && (src[i - 1] is 'E' or 'e') && (i < 2 || !(char.IsLetterOrDigit(src[i - 2]) || src[i - 2] is '_' or '$'));
+                var backslash = i > 0 && (src[i - 1] is 'E' or 'e') && (i < 2 || !PgSqlLexer.IsIdentChar(src[i - 2]));
                 i++;
                 while (i < src.Length)
                 {
@@ -128,6 +128,8 @@ public static partial class PgTriggerAnalyzer
                     if (src[i] == '\'')
                     {
                         if (i + 1 < src.Length && src[i + 1] == '\'') { i += 2; continue; }
+                        // 서버처럼 줄바꿈 뒤 '…' 이어 쓰기는 같은 문자열(E 모드 포함)로 이어 읽는다(PgSqlLexer.QuoteContinuation, 2026-12-10)
+                        if (backslash && PgSqlLexer.QuoteContinuation(src, i + 1) is var next and >= 0) { i = next + 1; continue; }
                         break;
                     }
                     i++;

@@ -53,7 +53,8 @@ internal static class SqlSyntax
 
     /// <summary>
     /// 실행 환경(로그인·세션·서버·DB)에 따라 값이 달라지는 함수(2026-11-13 Split). 샌드박스(dbr_preview_user, 로컬 서버)와 원본(본인 로그인, 원본 서버)에서
-    /// 값이 달라지므로 E1 비결정으로 보고 [적용] 값 대조에서 뺀다(존재·형식만 비교). 아래 NondeterministicFunctions보다 먼저 선언해야 한다(정적 초기화 순서).
+    /// 값이 달라지므로 E1 비결정으로 보고 [적용] 값 대조에서 뺀다(존재·형식만 비교). 단 값을 그대로 쓴 대입만 빼고, REPLACE·산술 등으로 감싼 식은 원본 값을 마음대로
+    /// 고를 수 있어 엄격 비교한다(2026-12-10, VariableFlow.DirectEnvironment). 아래 NondeterministicFunctions보다 먼저 선언해야 한다(정적 초기화 순서).
     /// </summary>
     public static readonly IReadOnlyList<string> EnvironmentFunctions =
     [
@@ -122,8 +123,11 @@ internal static class SqlSyntax
 
     // ---- 대입 열(비결정 값으로 정해지는 열) ----
 
-    /// <summary>INSERT/UPDATE/MERGE가 값을 대입하는 (열 이름, 값 식) 쌍. 열 목록이 없는 INSERT는 tableColumns(대입 가능한 열 순서)를 쓴다.</summary>
-    public static IEnumerable<(string Column, ScalarExpression Value)> Assignments(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns)
+    /// <summary>
+    /// INSERT/UPDATE/MERGE가 값을 대입하는 (열 이름, 값 식, 복합 대입) 쌍. 열 목록이 없는 INSERT는 tableColumns(대입 가능한 열 순서)를 쓴다.
+    /// Compound는 <c>SET c += 식</c> 같은 복합 대입이다: 실제 값은 열 값과 식의 연산이라 식만 보고 원천으로 판정하면 안 된다(2026-12-10).
+    /// </summary>
+    public static IEnumerable<(string Column, ScalarExpression Value, bool Compound)> Assignments(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns)
     {
         switch (spec)
         {
@@ -150,14 +154,14 @@ internal static class SqlSyntax
         }
     }
 
-    static IEnumerable<(string, ScalarExpression)> SetAssignments(IList<SetClause> clauses)
+    static IEnumerable<(string, ScalarExpression, bool)> SetAssignments(IList<SetClause> clauses)
     {
         foreach (var c in clauses)
-            if (c is AssignmentSetClause { Column: { } col, NewValue: { } val })
-                yield return (col.MultiPartIdentifier.Identifiers[^1].Value, val);
+            if (c is AssignmentSetClause { Column: { } col, NewValue: { } val } a)
+                yield return (col.MultiPartIdentifier.Identifiers[^1].Value, val, a.AssignmentKind != AssignmentKind.Equals);
     }
 
-    static IEnumerable<(string, ScalarExpression)> InsertAssignments(IList<ColumnReferenceExpression> columns, InsertSource? source, Func<IReadOnlyList<string>?> tableColumns)
+    static IEnumerable<(string, ScalarExpression, bool)> InsertAssignments(IList<ColumnReferenceExpression> columns, InsertSource? source, Func<IReadOnlyList<string>?> tableColumns)
     {
         IReadOnlyList<string>? cols = columns.Count > 0
             ? columns.Select(c => c.MultiPartIdentifier.Identifiers[^1].Value).ToList()
@@ -168,14 +172,14 @@ internal static class SqlSyntax
             case ValuesInsertSource v:
                 foreach (var row in v.RowValues)
                     for (var j = 0; j < row.ColumnValues.Count && j < cols.Count; j++)
-                        yield return (cols[j], row.ColumnValues[j]);
+                        yield return (cols[j], row.ColumnValues[j], false);
                 break;
             case SelectInsertSource s:
                 foreach (var q in QuerySpecifications(s.Select))
                     for (var j = 0; j < q.SelectElements.Count && j < cols.Count; j++)
                     {
                         if (q.SelectElements[j] is not SelectScalarExpression se) break; // * 뒤로는 위치를 알 수 없다
-                        yield return (cols[j], se.Expression);
+                        yield return (cols[j], se.Expression, false);
                     }
                 break;
         }
@@ -199,15 +203,75 @@ internal static class SqlSyntax
     /// <summary>
     /// 값이 순수한 비결정 원천 식인 대입의 열 이름(중복 없음, 등장 순서, VariableFlow.IsSource). variables가 있으면 그 본문에서 비결정 값만 받는 변수도 원천이다
     /// (2026-11-17, <c>SET @t = GETDATE(); UPDATE … SET c = @t</c>). 하위 쿼리 필터·CASE 등 안에만 비결정 함수가 있는 값은 넣지 않는다(PR #15 검토, 엄격 비교).
+    /// 한 문장이 같은 열에 여러 값을 쓰면(여러 행 VALUES, MERGE의 UPDATE·INSERT) 모두 원천일 때만 넣는다: 표시는 문장 단위라 원천 하나만 보고 넣으면
+    /// <c>VALUES (1, DB_ID()), (2, (DB_ID() - 7) * 1000000)</c>의 둘째 행까지 대조에서 빠진다(2026-12-10).
     /// </summary>
     public static List<string> NondeterministicColumns(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns, VariableFlow? variables = null)
     {
         var flow = variables ?? VariableFlow.Empty;
         var result = new List<string>();
-        foreach (var (column, value) in Assignments(spec, tableColumns))
-            if (flow.IsSource(value) && !result.Contains(column, StringComparer.OrdinalIgnoreCase))
+        foreach (var g in Assignments(spec, tableColumns).GroupBy(a => a.Column, StringComparer.OrdinalIgnoreCase))
+            if (g.All(a => !a.Compound && flow.IsSource(a.Value)))
+                result.Add(g.Key);
+        return result;
+    }
+
+    /// <summary>
+    /// 값을 대입하는 열 가운데 예상값(NondeterministicColumns)이 아닌 열(중복 없음). 이 열은 [적용]에서 값으로 대조해야 하므로,
+    /// 앞 문장이 같은 열을 예상값으로 표시했으면 그 표시를 지운다(2026-12-10: <c>SET b = DB_ID()</c> 뒤 <c>SET b = (b - 7) * 1000000</c>은
+    /// 행 단위 표시 합집합 때문에 b 전체가 대조에서 빠졌다).
+    /// </summary>
+    public static List<string> StrictlyAssignedColumns(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns, IReadOnlyCollection<string> nondeterministicColumns)
+    {
+        var result = new List<string>();
+        foreach (var column in WrittenColumns(spec, tableColumns))
+            if (!nondeterministicColumns.Contains(column, StringComparer.OrdinalIgnoreCase) && !result.Contains(column, StringComparer.OrdinalIgnoreCase))
                 result.Add(column);
         return result;
+    }
+
+    /// <summary>
+    /// 문장이 값을 쓰는 열 전부. 값과 짝짓지 못하는 쓰기(<c>INSERT … SELECT *</c>, 열 목록 없는 INSERT, <c>.WRITE</c>)도 넣는다:
+    /// INSERT는 적은 열 목록(없으면 값을 받는 열 전체), UPDATE는 SET의 모든 열(복합 대입·<c>.WRITE</c> 포함)(2026-12-10 2차 검토).
+    /// </summary>
+    static IEnumerable<string> WrittenColumns(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns)
+    {
+        IEnumerable<string> InsertColumns(IList<ColumnReferenceExpression> columns) =>
+            columns.Count > 0 ? columns.Select(c => c.MultiPartIdentifier.Identifiers[^1].Value) : tableColumns() ?? [];
+        IEnumerable<string> SetColumns(IList<SetClause> clauses)
+        {
+            foreach (var c in clauses)
+                switch (c)
+                {
+                    case AssignmentSetClause { Column: { } col }:
+                        yield return col.MultiPartIdentifier.Identifiers[^1].Value;
+                        break;
+                    case FunctionCallSetClause { MutatorFunction.CallTarget: MultiPartIdentifierCallTarget t }:
+                        yield return t.MultiPartIdentifier.Identifiers[^1].Value;
+                        break;
+                }
+        }
+        switch (spec)
+        {
+            case InsertSpecification ins:
+                foreach (var c in InsertColumns(ins.Columns)) yield return c;
+                break;
+            case UpdateSpecification upd:
+                foreach (var c in SetColumns(upd.SetClauses)) yield return c;
+                break;
+            case MergeSpecification mrg:
+                foreach (var clause in mrg.ActionClauses)
+                    switch (clause.Action)
+                    {
+                        case UpdateMergeAction u:
+                            foreach (var c in SetColumns(u.SetClauses)) yield return c;
+                            break;
+                        case InsertMergeAction i:
+                            foreach (var c in InsertColumns(i.Columns)) yield return c;
+                            break;
+                    }
+                break;
+        }
     }
 
     /// <summary>
@@ -216,7 +280,8 @@ internal static class SqlSyntax
     /// </summary>
     public static bool HasUnmarkedNondeterminism(TSqlFragment spec, Func<IReadOnlyList<string>?> tableColumns, IEnumerable<(string Name, TSqlFragment Node)> hits)
     {
-        var marked = Assignments(spec, tableColumns).Select(a => a.Value).Where(v => VariableFlow.Empty.IsSource(v)).ToList();
+        var columns = NondeterministicColumns(spec, tableColumns);
+        var marked = Assignments(spec, tableColumns).Where(a => columns.Contains(a.Column, StringComparer.OrdinalIgnoreCase)).Select(a => a.Value).ToList();
         return hits.Any(h => !marked.Any(v => h.Node.StartOffset >= v.StartOffset && h.Node.StartOffset + h.Node.FragmentLength <= v.StartOffset + v.FragmentLength));
     }
 

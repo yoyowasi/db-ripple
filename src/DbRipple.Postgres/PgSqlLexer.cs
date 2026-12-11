@@ -30,8 +30,10 @@ public static class PgSqlLexer
             var c = sql[i];
             if (c == '-' && Peek(sql, i + 1) == '-')
             {
+                // PostgreSQL(scan.l newline [\n\r])과 Npgsql은 줄 주석을 \r에서도 끝낸다. \n만 보면 "--\r; COMMIT; …"의 뒤 문장이 주석으로 가려져
+                // 거부 검사를 건너뛴 채 실행된다(2026-12-10 보안 점검).
                 var s = i;
-                while (i < sql.Length && sql[i] != '\n') i++;
+                while (i < sql.Length && sql[i] != '\n' && sql[i] != '\r') i++;
                 cleaned.Append(' ', i - s);
                 continue;
             }
@@ -69,6 +71,9 @@ public static class PgSqlLexer
                     i++;
                 }
                 if (!closed) return ([], "닫히지 않은 문자열(')", s);
+                // 서버는 줄바꿈을 사이에 둔 '…' 조각을 앞 문자열의 이어 쓰기로 읽고 E 모드도 이어 간다(scan.l quotecontinue). 렉서가 새 일반 문자열로 보면
+                // E'x'⏎'\' ' …에서 따옴표 경계가 어긋나 서버가 실행하는 부분을 문자열로 지운다(2026-12-10 2차 검토). 드문 형태라 받지 않는다(닫힌 쪽).
+                if (backslash && QuoteContinuation(sql, i) >= 0) return ([], "E 문자열 이어 쓰기(줄바꿈 뒤 '…')는 받지 않습니다", s);
                 cleaned.Append('\'');
                 AppendBlank(cleaned, sql, s + 1, i - 1);
                 cleaned.Append('\'');
@@ -142,7 +147,7 @@ public static class PgSqlLexer
                 }
                 list.Add(new PgToken(sb.ToString(), true, st.Start + b, st.Start + i));
             }
-            else if (char.IsLetter(c) || c == '_')
+            else if (IsIdentStart(c))
             {
                 var b = i;
                 while (i < s.Length && IsIdentChar(s[i])) i++;
@@ -193,15 +198,55 @@ public static class PgSqlLexer
 
     static char Peek(string s, int i) => i < s.Length ? s[i] : '\0';
 
-    static bool IsIdentChar(char c) => char.IsLetterOrDigit(c) || c == '_' || c == '$';
+    /// <summary>
+    /// 닫는 따옴표 바로 뒤 i부터 문자열 이어 쓰기(scan.l quotecontinue: 가로 공백·줄 주석* → 줄바꿈 → (공백 | 줄 주석+줄바꿈)* → ')면
+    /// 이어지는 따옴표 위치, 아니면 -1. 블록 주석은 이어 쓰기를 끊는다(서버와 같음).
+    /// </summary>
+    internal static int QuoteContinuation(string s, int i)
+    {
+        static int SkipLineComment(string s, int j)
+        {
+            while (j < s.Length && s[j] != '\n' && s[j] != '\r') j++;
+            return j;
+        }
+        var j = i;
+        while (j < s.Length)
+        {
+            if (s[j] is ' ' or '\t' or '\f') j++;
+            else if (s[j] == '-' && Peek(s, j + 1) == '-') j = SkipLineComment(s, j);
+            else break;
+        }
+        if (j >= s.Length || s[j] is not ('\n' or '\r')) return -1;
+        j++;
+        while (j < s.Length)
+        {
+            if (s[j] is ' ' or '\t' or '\n' or '\r' or '\f' or '\v') j++;
+            else if (s[j] == '-' && Peek(s, j + 1) == '-')
+            {
+                j = SkipLineComment(s, j);
+                if (j >= s.Length) return -1;   // 줄 주석 뒤에는 줄바꿈이 있어야 한다
+            }
+            else break;
+        }
+        return j < s.Length && s[j] == '\'' ? j : -1;
+    }
 
-    /// <summary>$태그$(태그는 비어도 됨)면 그 태그 문자열, 아니면 null(예 $1 매개변수).</summary>
+    // 글자 분류는 PostgreSQL scan.l과 같게 둔다(2026-12-10 보안 점검): ASCII 밖 글자(UTF-8 \200-\377)는 모두 식별자·달러 태그 글자다.
+    // char.IsLetterOrDigit로 보면 "t€$$"·"$€$"를 서버와 다르게 읽어, 서버가 실행하는 부분을 렉서가 문자열로 지워 거부 검사를 건너뛰었다.
+
+    /// <summary>식별자 첫 글자(scan.l ident_start: A-Z a-z _ \200-\377).</summary>
+    internal static bool IsIdentStart(char c) => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or '_' or >= '\u0080';
+
+    /// <summary>식별자 뒤 글자(scan.l ident_cont: ident_start, 0-9, $).</summary>
+    internal static bool IsIdentChar(char c) => IsIdentStart(c) || c is >= '0' and <= '9' or '$';
+
+    /// <summary>$태그$(태그는 비어도 됨)면 그 태그 문자열, 아니면 null(예 $1 매개변수). 태그 글자는 scan.l dolq_start·dolq_cont(식별자 글자에서 $ 뺌).</summary>
     static string? DollarTag(string s, int i)
     {
         var j = i + 1;
-        while (j < s.Length && (char.IsLetterOrDigit(s[j]) || s[j] == '_')) j++;
+        while (j < s.Length && (IsIdentStart(s[j]) || s[j] is >= '0' and <= '9')) j++;
         if (j >= s.Length || s[j] != '$') return null;
         var tag = s[i..(j + 1)];
-        return tag.Length > 2 && char.IsDigit(tag[1]) ? null : tag;
+        return tag.Length > 2 && tag[1] is >= '0' and <= '9' ? null : tag;
     }
 }
